@@ -314,7 +314,7 @@ function hookNotification(Notification) {
 // 因此页面通过带固定前缀的控制台消息上报设置，主进程保存到 userData/agzh-settings.json
 // ---------------------------------------------------------------------------
 const SETTINGS_PREFIX = '__agzh__:';
-const SETTINGS_KEYS = { bilingual: 'boolean' };
+const SETTINGS_KEYS = { bilingual: 'boolean', ctxMeter: 'boolean' };
 function settingsFile() {
     const { app } = require("electron");
     return require("path").join(app.getPath('userData'), 'agzh-settings.json');

@@ -3505,6 +3505,102 @@ function agZhRenderer() {
         "on the": "于",
         "Couldn't connect to the SSH host. See the app log.": "无法连接到 SSH 主机，请查看应用日志。",
         "Enter an SSH host, for example \"devbox\" or \"user@host\".": "请输入 SSH 主机，例如“devbox”或“user@host”。",
+        // —— 2.36.0 补充词条（动态页 / 话题回复 / 环境变量与网络密钥 / 设置搜索等） ——
+        "Feeds": "动态",
+        "Filter feed": "筛选动态",
+        "Needs you": "需要你处理",
+        "You're all caught up": "全部处理完了",
+        "Nothing in this view": "此视图中没有内容",
+        "Nothing needs your attention right now. New deliverables, docs, and agent updates will appear here.": "目前没有需要你处理的事项。新的交付物、文档和智能体动态会显示在这里。",
+        "Approve & run": "批准并运行",
+        "Approve & proceed": "批准并继续",
+        "Mark done": "标记为完成",
+        "Respond": "回复",
+        "Inspect": "查看",
+        "Review details": "查看详情",
+        "Run now": "立即运行",
+        "Run error": "运行出错",
+        "Latest screenshot": "最新截图",
+        "Comment on plan": "评论计划",
+        "View plan": "查看计划",
+        "Open conversation": "打开对话",
+        "Open parent conversation": "打开父对话",
+        "Parent thread": "父话题",
+        "Reply in thread": "在话题中回复",
+        "Reply in Thread": "在话题中回复",
+        "Unread message": "未读消息",
+        "Add reaction": "添加表情回应",
+        "FYI": "告知",
+        "Sent as a quiet FYI (delivered on next turn without waking agent)": "以静默告知方式发送（下一轮送达，不会唤醒智能体）",
+        "Mention suggestions": "提及建议",
+        "Conversation input": "对话输入框",
+        "Searching messages…": "正在搜索消息…",
+        "No messages matching “": "没有消息匹配“",
+        "Search settings": "搜索设置",
+        "Settings search results": "设置搜索结果",
+        "No settings match “": "没有设置匹配“",
+        "Next (newer) match (Enter)": "下一个（较新的）匹配 (Enter)",
+        "Previous (older) match (Shift+Enter)": "上一个（较早的）匹配 (Shift+Enter)",
+        "No matches on this page.": "此页没有匹配项。",
+        "Close search": "关闭搜索",
+        "Close search (Esc)": "关闭搜索 (Esc)",
+        "Close details": "关闭详情",
+        "Resize details panel": "调整详情面板大小",
+        "Full screen": "全屏",
+        "Hide from Sidebar": "从侧栏隐藏",
+        "Show all (": "显示全部 (",
+        "hidden)": "个已隐藏)",
+        "Reset (": "重置 (",
+        "cleared)": "项已清除)",
+        "Hide non-admin (": "隐藏非管理员 (",
+        "Non-admin": "非管理员",
+        "Agents Options": "智能体选项",
+        "New Personal Agent": "新建个人智能体",
+        "New Team Agent": "新建团队智能体",
+        "Subagent worker": "子智能体工作进程",
+        "Org recommended": "组织推荐",
+        "Org required": "组织要求",
+        "Global (all projects)": "全局（所有项目）",
+        "(opens in your browser)": "（在浏览器中打开）",
+        ", not available, opens in your browser": "，不可用，将在浏览器中打开",
+        "Fork in Current Folder": "在当前文件夹中复刻",
+        "Fork in New Git Worktree": "在新的 Git 工作树中复刻",
+        "Creates a git worktree of this repository, with a working copy of its own.": "为此仓库创建一个 git 工作树，拥有独立的工作副本。",
+        "Resume it to see its git changes.": "恢复后即可查看其 git 更改。",
+        "Attached": "已附加",
+        "Canceling": "正在取消",
+        "Pick →": "选择 →",
+        "Alert": "提醒",
+        "Diff": "差异",
+        "Rocket": "火箭",
+        "Bug": "缺陷",
+        "Idea": "灵感",
+        "Bolt": "闪电",
+        "Package": "软件包",
+        "Document": "文档",
+        "Environment error": "环境出错",
+        "Environment paused": "环境已暂停",
+        "Environment URL": "环境网址",
+        "Environment Variable": "环境变量",
+        "environment variables": "环境变量",
+        "Network Secret": "网络密钥",
+        "Code in the environment can read this value directly. Use Network Secrets for API keys instead.": "环境中的代码可以直接读取此值。API 密钥请改用网络密钥。",
+        "Enter value (hidden after saving; multiline supported)": "输入值（保存后隐藏，支持多行）",
+        "Parse .env": "解析 .env",
+        "Paste .env": "粘贴 .env",
+        "Paste .env entries": "粘贴 .env 条目",
+        "Paste a single KEY=VALUE line or fill fields below": "粘贴一行 KEY=VALUE，或填写下面的字段",
+        "Auth format": "认证格式",
+        "Platform Token": "平台令牌",
+        "Arize API Key": "Arize API 密钥",
+        "API key for Arize AX": "Arize AX 的 API 密钥",
+        "Meshy API Key": "Meshy API 密钥",
+        "API key for Meshy 3D generation": "Meshy 3D 生成用的 API 密钥",
+        "Dynatrace API token": "Dynatrace API 令牌",
+        "Your Dynatrace environment URL": "你的 Dynatrace 环境网址",
+        "Organization prepaid wallet is empty": "组织预付余额已用完",
+        "Your organization has run out of Antigravity funds. Prompt generation is paused until your administrator adds funds.": "你的组织的 Antigravity 资金已用完。管理员充值之前，生成会暂停。",
+        "Your quota for this model has been reached.": "此模型的额度已用完。",
     };
     // 动态句式（正则，$1 引用捕获组）
     var REGEX_MAP = [
@@ -3578,6 +3674,26 @@ function agZhRenderer() {
         [/^(\d+) \/ (\d+) rows$/, '$1 / $2 行'],
         [/^(\d+) rows$/, '$1 行'],
         [/^(\d{1,2}):(\d{2})\s*([AP])\.?M\.?$/i, function (m, h, mi, ap) { return (ap.toUpperCase() === 'A' ? '上午 ' : '下午 ') + h + ':' + mi; }],
+        // —— 2.36.0 ——
+        [/^Thinking \((\d+)s\)…$/, '思考中（$1 秒）…'],
+        [/^(\d+)s left$/, '剩余 $1 秒'],
+        [/^(\d+)m left$/, '剩余 $1 分钟'],
+        [/^(\d+)h left$/, '剩余 $1 小时'],
+        [/^(\d+)h (\d+)m left$/, '剩余 $1 小时 $2 分钟'],
+        [/^(\d+)d (\d+)h (\d+)m left$/, '剩余 $1 天 $2 小时 $3 分钟'],
+        [/^(\d+) of (\d+) steps done$/, '已完成 $1/$2 步'],
+        [/^Show (\d+) more subagents?$/, '再显示 $1 个子智能体'],
+        [/^Show (\d+) More$/, '再显示 $1 项'],
+        [/^\+(\d+) more$/, '+$1 项'],
+        [/^(\d+) agents? (?:is|are) working quietly in the background\. Anything that needs your input will show up here\.$/, '$1 个智能体正在后台安静地工作。需要你处理的事项会显示在这里。'],
+        [/^(\d+) needing your input$/, '$1 项需要你处理'],
+        [/^(\d+) Files? With Changes$/, '$1 个有更改的文件'],
+        [/^(\d+) notebook cells$/, '$1 个笔记本单元格'],
+        [/^Push (\d+) commits? to (.+)$/, '将 $1 个提交推送到 $2'],
+        [/^Pushed (\d+) commits? to (.+)\.$/, '已将 $1 个提交推送到 $2。'],
+        [/^(Disable|Enable|Toggle) Word Wrap(.*)$/, function (m, a, k) { return { Disable: '关闭', Enable: '开启', Toggle: '切换' }[a] + '自动换行' + k; }],
+        [/^Maximum (\d+) attachments reached$/, '已达到附件数量上限（$1 个）'],
+        [/^Your quota for (.+) resets (?:at|on) (.+)\.$/, function (m, a, t) { return a + ' 的额度将于 ' + (translateText(t) || t) + ' 重置。'; }],
     ];
     // 动态时间句式（前缀匹配，尾部时间自动美化）
     var PREFIX_MAP = [
@@ -3986,6 +4102,84 @@ function agZhRenderer() {
         ['\u0001 is no longer available. Runs will fail until you pick another model.', '\u0001 已不可用。在你选择其他模型之前，运行都会失败。', 1],
         ['Runs even when your computer is off. \u0001', '即使电脑关机也会运行。\u0001', 1],
         ['Hidden by policy (\u0001).', '已被策略隐藏（\u0001）。', 1],
+        // —— 2.36.0 补充 ——
+        ['Your quota for \u0001 has been reached.', '\u0001 的额度已用完。', 1],
+        ['Your quota for \u0001 will reset on \u0001. Switch to another available model to continue.', '\u0001 的额度将于 \u0001 重置。请切换到其他可用模型继续。', 1],
+        ['Your quota for \u0001 has been reached. Switch to another available model to continue.', '\u0001 的额度已用完。请切换到其他可用模型继续。', 1],
+        ['Turn: \u0001/\u0001', '本轮：\u0001/\u0001', 1],
+        ['Tot: \u0001/\u0001', '累计：\u0001/\u0001', 1],
+        ['\u0001: \u0001 tokens', '\u0001：\u0001 个 token', 2],
+        ['Show in Sidebar (\u0001/\u0001)', '在侧栏显示 (\u0001/\u0001)', 1],
+        ['Scroll to Bottom (\u0001 unread)', '滚动到底部（\u0001 条未读）', 1],
+        ['Upload failed for \u0001', '\u0001 上传失败', 1],
+        ['Retry uploading \u0001', '重试上传 \u0001', 1],
+        ['\u0001. Click to retry.', '\u0001。点击重试。', 1],
+        ['Zoom \u0001%, reset to fit', '缩放 \u0001%，点击重置为适应窗口', 1],
+        ['Copy link to \u0001', '复制 \u0001 的链接', 1],
+        ['You reacted with \u0001', '你回应了 \u0001', 1],
+        ['\u0001 reacted with \u0001', '\u0001 回应了 \u0001', 1],
+        ['Remove \u0001 reaction', '移除 \u0001 回应', 1],
+        ['Reply in thread to \u0001', '在话题中回复 \u0001', 1],
+        ['Comment (\u0001)', '评论 (\u0001)', 1],
+        ['Allow \u0001?', '允许 \u0001？', 1],
+        ['Creating \u0001\u2026', '正在创建 \u0001\u2026', 1],
+        ['(attempt \u0001/\u0001)', '（第 \u0001/\u0001 次尝试）', 1],
+        ['\u0001 needs you to sign in before it can be used.', '\u0001 需要你登录后才能使用。', 1],
+        ['Review \u0001 before installing', '安装前请检查 \u0001', 1],
+        ['Unnamed Agent \u0001', '未命名智能体 \u0001', 1],
+        ["Couldn't load plugin configuration: \u0001", '无法加载插件配置：\u0001', 1],
+        ['Retry loading \u0001 configuration', '重试加载 \u0001 配置', 1],
+        ['(Steps \u0001\u2013\u0001)', '（第 \u0001\u2013\u0001 步）', 1],
+        ['Turns \u0001\u2013\u0001', '第 \u0001\u2013\u0001 轮', 1],
+        ['File exceeds 262144 bytes (\u0001 bytes)', '文件超过 262144 字节（\u0001 字节）', 1],
+        ['Hid \u0001 from sidebar', '已从侧栏隐藏 \u0001', 1],
+        ['Hey \u0001!', '嗨，\u0001！', 1],
+        ['Hello, \u0001!', '你好，\u0001！', 1],
+        ['Screenshot for \u0001', '\u0001 的截图', 1],
+        ['View \u0001 full screen', '全屏查看 \u0001', 1],
+        ['Looks good on \u0001 \u2014 go ahead and proceed.', '\u0001 看起来没问题，请继续。', 1],
+        ['Run failed: \u0001', '运行失败：\u0001', 1],
+        ['Automation error: \u0001', '自动化出错：\u0001', 1],
+        ['\u0001 \u2014 restore split view', '\u0001 — 恢复分屏视图', 1],
+        ['Committed to \u0001.', '已提交到 \u0001。', 1],
+        ['Pushed to \u0001.', '已推送到 \u0001。', 1],
+        ['Published \u0001 to origin.', '已将 \u0001 发布到 origin。', 1],
+        ['Publish \u0001 to origin', '将 \u0001 发布到 origin', 1],
+        ['All changes since \u0001', '自 \u0001 以来的所有更改', 1],
+        ['Go to page \u0001', '转到第 \u0001 页', 1],
+        ['Page \u0001 failed to load', '第 \u0001 页加载失败', 1],
+        ['Comment on page \u0001', '第 \u0001 页的评论', 1],
+        ['Low contrast ratio (\u0001:1). Text may be hard to read.', '对比度过低（\u0001:1），文字可能难以阅读。', 1],
+        ['SSH Config (\u0001)', 'SSH 配置 (\u0001)', 1],
+        ['A file already exists at \u0001.', '\u0001 处已存在文件。', 1],
+        ['Can\u2019t create this path \u2014 \u201c\u0001\u201d is a file, not a folder.', '无法创建此路径：“\u0001”是文件，不是文件夹。', 1],
+        ['\u201c\u0001\u201d isn\u2019t a valid folder name.', '“\u0001”不是有效的文件夹名称。', 1],
+        ['\u0001 folders in this project could not be loaded because their locations are invalid.', '此项目中有 \u0001 个文件夹因位置无效而无法加载。', 1],
+        ['\u0001 (Error ID: \u0001)', '\u0001（错误 ID：\u0001）', 1],
+        ['The \u0001 MCP server requires configuration parameters before it can be started.', 'MCP 服务器 \u0001 需要先配置参数才能启动。', 1],
+        ['Added MCP server "\u0001", but it failed to start: \u0001', '已添加 MCP 服务器“\u0001”，但启动失败：\u0001', 1],
+        ["Couldn't disconnect \u0001: \u0001", '无法断开 \u0001：\u0001', 1],
+        ['Sign-ins to \u0001 are kept in the cloud with your account.', '\u0001 的登录信息随你的账号保存在云端。', 1],
+        ['Add (\u0001)', '添加 (\u0001)', 1],
+        ['Replace environment variable: \u0001', '替换环境变量：\u0001', 1],
+        ['Replace secret: \u0001', '替换密钥：\u0001', 1],
+        ['Environment variable "\u0001" is reserved by the system and cannot be used. Choose a different key.', '环境变量“\u0001”是系统保留的，不能使用。请换一个键名。', 1],
+        ['Environment variable "\u0001" is reserved by the system and cannot be used. Choose a different name.', '环境变量“\u0001”是系统保留的，不能使用。请换一个名称。', 1],
+        ['\u0001 (disabled by admin)', '\u0001（已被管理员停用）', 1],
+        ['Manage \u0001 app settings.', '管理 \u0001 应用设置。', 1],
+        ['\u0001 refused to connect.', '\u0001 拒绝了连接请求。', 1],
+        ['\u0001 took too long to respond.', '\u0001 响应时间过长。', 1],
+        ['\u0001\u2019s server IP address could not be found.', '找不到 \u0001 的服务器 IP 地址。', 1],
+        ['\u0001 could not find the requested page.', '\u0001 找不到请求的页面。', 1],
+        ['\u0001 is currently unable to handle this request.', '\u0001 目前无法处理此请求。', 1],
+        ['Conflict: also assigned to \u0001', '冲突：也分配给了 \u0001', 1],
+        ["Choose \u0001's Voice", '选择 \u0001 的语音', 1],
+        ['Resolved "\u0001"', '已解决“\u0001”', 1],
+        ['Web app: \u0001', '网页应用：\u0001', 1],
+        ['Language server: \u0001', '语言服务器：\u0001', 1],
+        ['Release channel: \u0001', '发布渠道：\u0001', 1],
+        ['Send Message \u0001', '发送消息 \u0001', 1],
+        ['\u00b7 +\u0001 more', '· +\u0001 项', 1],
     ];
     // 具体句式优先：按模板字面量长度降序，避免泛化句式抢先命中
     DYNAMIC_MAP.sort(function (a, b) { return b[0].length - a[0].length; });
@@ -4933,6 +5127,8 @@ function agZhRenderer() {
         window.__agzhSetCfg = function (cfg) {
             if (cfg && typeof cfg.bilingual === 'boolean')
                 safe(function () { mtToggle(cfg.bilingual, true); });
+            if (cfg && typeof cfg.ctxMeter === 'boolean')
+                safe(function () { ctxToggle(cfg.ctxMeter, true); });
         };
         document.addEventListener('keydown', function (e) {
             if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyT') {
@@ -4947,9 +5143,512 @@ function agZhRenderer() {
         if (MT.on)
             mtScanAll();
     }
+    // =====================================================================================
+    // 上下文与 token 指示器：发送按钮左侧的小圆环，悬停看摘要，点击看明细和模型额度
+    //   官方 2.36 有「上下文与额度指示器」设置项，但公开版没有编入指示器组件；
+    //   对话状态里已经带有 contextWindowUsage（上下文占用）和 costSummary（累计 token），
+    //   上下文占用从页面内存读取（React 组件树 → 对话状态注册表）；普通账号没有 costSummary，累计 token 改用官方前端自带的
+    //   语言服务客户端增量拉取本机生成记录；额度用官方的 retrieveUserQuotaSummary（与设置页相同）。全部只读，不改官方状态
+    // =====================================================================================
+    var CTX = { on: MT_CFG.ctxMeter !== false, fk: null, reg: null, store: null, ls: null, app: null, pop: null, popBtn: null, gen: new Map(), quota: null };
+    function ctxN(x) {
+        if (x == null)
+            return 0;
+        var n = Number(x);
+        return isFinite(n) ? n : 0;
+    }
+    function ctxK(n) {
+        n = Math.round(ctxN(n));
+        if (n < 1000)
+            return String(n);
+        var u = n < 1e6 ? [1e3, 'K'] : n < 1e9 ? [1e6, 'M'] : [1e9, 'B'];
+        var v = n / u[0];
+        return (v >= 100 ? v.toFixed(0) : v.toFixed(1).replace(/\.0$/, '')) + u[1];
+    }
+    function ctxCat(c) {
+        return c ? ctxN(c.tokens) : 0;
+    }
+    function ctxPct(r) {
+        var p = r.max ? r.used / r.max * 100 : 0;
+        return p >= 10 ? Math.round(p) : Math.round(p * 10) / 10;
+    }
+    function ctxChat(g) {
+        return g ? g.chatModel || (g.metadata && g.metadata.case === 'chatModel' ? g.metadata.value : null) : null;
+    }
+    // 把一批生成记录的用量累加到 t；返回值为 false 表示遇到还没写入用量的记录（正在生成），调用方下次从这里重读
+    function ctxAddUsage(t, list, stopAtPending) {
+        for (var j = 0; j < list.length; j++) {
+            var cm = ctxChat(list[j]), us = cm && cm.usage;
+            if (!us) {
+                if (stopAtPending && j === list.length - 1)
+                    return j;
+                continue;
+            }
+            t.input += ctxN(us.inputTokens);
+            t.cache += ctxN(us.cacheReadTokens);
+            t.output += ctxN(us.outputTokens);
+            t.thinking += ctxN(us.thinkingOutputTokens);
+            t.response += ctxN(us.responseOutputTokens);
+            t.gens++;
+        }
+        return list.length;
+    }
+    // 从对话状态提取：优先用 contextWindowUsage / costSummary；累计 token 其次用本机语言服务拉取的生成记录汇总（gen），最后退回已加载的生成记录
+    function ctxRead(s, gen) {
+        if (!s)
+            return null;
+        var r = { used: 0, max: 0, groups: [], compacted: false, compactions: (s.compactedAtStepIndices || []).length, tok: null, sub: null };
+        var u = s.contextWindowUsage;
+        if (u && ctxN(u.maxContextTokens) > 0) {
+            r.used = ctxN(u.estimatedTokensUsed);
+            r.max = ctxN(u.maxContextTokens);
+            r.groups = u.tokenGroups || [];
+            r.compacted = !!u.estimatedAfterCompaction;
+        }
+        var ts = s.trajectorySlice, gm = (ts && ts.generatorMetadatasInSlice) || [];
+        for (var i = gm.length - 1; !r.max && i >= 0; i--) {
+            var cm = ctxChat(gm[i]);
+            var w = cm && cm.chatStartMetadata && cm.chatStartMetadata.contextWindowMetadata;
+            if (w && ctxN(w.maxContextTokens) > 0) {
+                r.used = ctxN(w.estimatedTokensUsed);
+                r.max = ctxN(w.maxContextTokens);
+                r.groups = (w.tokenBreakdown && w.tokenBreakdown.groups) || [];
+            }
+        }
+        var tot = s.costSummary && s.costSummary.total, cum = tot && tot.cumulativeTotal;
+        if (cum) {
+            r.tok = { input: ctxCat(cum.input), cache: ctxCat(cum.cacheRead), output: ctxCat(cum.output), thinking: ctxCat(cum.thinking),
+                response: ctxCat(cum.response), gens: ctxN(cum.generationCount), usd: ctxN(cum.estimatedCostUsd), partial: false };
+            var sub = tot.subagent;
+            if (sub && (ctxCat(sub.input) || ctxCat(sub.output)))
+                r.sub = { input: ctxCat(sub.input), cache: ctxCat(sub.cacheRead), output: ctxCat(sub.output), gens: ctxN(sub.generationCount) };
+        }
+        else if (gen && gen.gens) {
+            r.tok = { input: gen.input, cache: gen.cache, output: gen.output, thinking: gen.thinking, response: gen.response, gens: gen.gens, usd: 0, partial: !!gen.partial };
+        }
+        else if (gm.length) {
+            var t = { input: 0, cache: 0, output: 0, thinking: 0, response: 0, gens: 0, usd: 0, partial: ctxN(ts.totalGeneratorMetadataLength) > gm.length };
+            ctxAddUsage(t, gm, false);
+            if (t.gens)
+                r.tok = t;
+        }
+        return r.max || r.tok ? r : null;
+    }
+    function ctxHit(t) {
+        var all = t.input + t.cache;
+        return all ? Math.round(t.cache / all * 100) : 0;
+    }
+    function ctxSummary(r) {
+        if (!r)
+            return '上下文：暂无数据（发送消息后显示）\n点击查看模型额度';
+        var L = [];
+        L.push(r.max ? '上下文：' + ctxK(r.used) + ' / ' + ctxK(r.max) + '（' + ctxPct(r) + '%）' + (r.compacted ? '，压缩后估算' : '') : '上下文：暂无数据');
+        if (r.tok)
+            L.push('本对话累计：输入 ' + ctxK(r.tok.input + r.tok.cache) + '（缓存命中 ' + ctxHit(r.tok) + '%）· 输出 ' + ctxK(r.tok.output) + (r.tok.partial ? '（仅已加载部分）' : ''));
+        L.push('点击查看明细和模型额度');
+        return L.join('\n');
+    }
+    function ctxFiber(el) {
+        if (!el)
+            return null;
+        if (!CTX.fk || !(CTX.fk in el)) {
+            CTX.fk = null;
+            var ks = Object.keys(el);
+            for (var i = 0; i < ks.length; i++)
+                if (ks[i].indexOf('__reactFiber$') === 0) {
+                    CTX.fk = ks[i];
+                    break;
+                }
+        }
+        return CTX.fk ? el[CTX.fk] : null;
+    }
+    // 从输入框往上找：最近的对话 ID、对话状态注册表（TrajectoriesContext 的值）、带额度缓存的 Redux store
+    function ctxLocate(el) {
+        var id = null, f = ctxFiber(el);
+        for (var n = 0; f && n < 600; f = f.return, n++) {
+            var p = f.memoizedProps;
+            if (!p || typeof p !== 'object')
+                continue;
+            if (!id) {
+                var c = p.cascadeId || p.conversationId;
+                if (typeof c === 'string' && c)
+                    id = c;
+            }
+            var v = p.value;
+            if (!CTX.reg && v && typeof v === 'object' && typeof v.peek === 'function' && typeof v.listen === 'function' && typeof v.getAgentStates === 'function')
+                CTX.reg = v;
+            if (!CTX.store && p.store && typeof p.store.getState === 'function' && typeof p.store.dispatch === 'function') {
+                try {
+                    if (p.store.getState().modelQuotaApi)
+                        CTX.store = p.store;
+                }
+                catch (e) { /* 不是我们要的 store */ }
+            }
+            if (!CTX.ls || !CTX.app)
+                for (var dc = f.dependencies && f.dependencies.firstContext; dc; dc = dc.next) {
+                    var cv = dc.memoizedValue;
+                    if (!cv || typeof cv !== 'object')
+                        continue;
+                    if (!CTX.app && typeof cv.retrieveUserQuotaSummary === 'function')
+                        CTX.app = cv;
+                    if (!CTX.ls && cv.core && cv.core.authService && cv.core.authService._lsClient && typeof cv.core.authService._lsClient.getCascadeTrajectoryGeneratorMetadata === 'function')
+                        CTX.ls = cv.core.authService._lsClient;
+                }
+            if (id && CTX.reg && CTX.store && CTX.ls && CTX.app)
+                break;
+        }
+        return id;
+    }
+    function ctxState(id) {
+        if (!id || !CTX.reg)
+            return null;
+        try {
+            var pr = CTX.reg.peek(id);
+            if (!pr) {
+                var e = CTX.reg.getAgentStates().get(id);
+                pr = e && e.provider;
+            }
+            return pr && typeof pr.getState === 'function' ? pr.getState() : null;
+        }
+        catch (e2) {
+            return null;
+        }
+    }
+    // 生成记录每条带着完整系统提示词（约 40KB），所以只在条数增加时增量拉取新增部分，并限制频率
+    function ctxGenSync(id, s) {
+        if (!id || !CTX.ls || !s)
+            return;
+        var total = ctxN(s.trajectorySlice && s.trajectorySlice.totalGeneratorMetadataLength);
+        var e = CTX.gen.get(id);
+        if (!e || total < e.off) {
+            e = { off: 0, busy: false, at: 0, fails: 0, t: { input: 0, cache: 0, output: 0, thinking: 0, response: 0, gens: 0 } };
+            CTX.gen.set(id, e);
+        }
+        if (e.busy || e.off >= total || Date.now() - e.at < Math.min(60000, 3000 * (1 + e.fails * 4)))
+            return;
+        e.busy = true;
+        e.at = Date.now();
+        var step = function (n) {
+            if (n > 60)
+                return finish(true);
+            CTX.ls.getCascadeTrajectoryGeneratorMetadata({ cascadeId: id, generatorMetadataOffset: e.off }).then(function (res) {
+                var list = (res && res.generatorMetadata) || [];
+                if (!list.length)
+                    return finish(true);
+                var used = ctxAddUsage(e.t, list, true);
+                e.off += used;
+                if (used < list.length)
+                    return finish(true);
+                step(n + 1);
+            }, function () { finish(false); });
+        };
+        var finish = function (ok) {
+            e.busy = false;
+            e.fails = ok ? 0 : e.fails + 1;
+        };
+        step(0);
+    }
+    function ctxQuotaSync(force) {
+        var q = CTX.quota;
+        if (!CTX.app || (q && (q.busy || (!force && Date.now() - q.at < 60000))))
+            return;
+        q = CTX.quota = { groups: q && q.groups, at: Date.now(), busy: true };
+        try {
+            Promise.resolve(CTX.app.retrieveUserQuotaSummary(false)).then(function (res) {
+                var g = res && (res.response || res).groups;
+                if (g && g.length)
+                    q.groups = g;
+                q.busy = false;
+                ctxPopUpdate();
+            }, function () { q.busy = false; });
+        }
+        catch (e) {
+            q.busy = false;
+        }
+    }
+    function ctxQuota() {
+        if (CTX.quota && CTX.quota.groups)
+            return CTX.quota.groups;
+        var st;
+        try {
+            st = CTX.store && CTX.store.getState();
+        }
+        catch (e) {
+            return null;
+        }
+        var q = st && st.modelQuotaApi && st.modelQuotaApi.queries;
+        if (!q)
+            return null;
+        for (var k in q) {
+            var e2 = q[k];
+            if (e2 && e2.endpointName === 'getModelQuota' && e2.data && e2.data.groups && e2.data.groups.length)
+                return e2.data.groups;
+        }
+        return null;
+    }
+    function ctxBucket(b) {
+        var frac = b.remaining && b.remaining.case === 'remainingFraction' ? ctxN(b.remaining.value) : b.remainingFraction != null ? ctxN(b.remainingFraction) : null;
+        var rt = b.resetTimeMs != null ? ctxN(b.resetTimeMs) : b.resetTime ? ctxN(b.resetTime.seconds) * 1000 + Math.floor(ctxN(b.resetTime.nanos) / 1e6) : 0;
+        return { name: b.displayName || b.window || b.bucketId || '', frac: frac, reset: rt, off: !!b.disabled };
+    }
+    function ctxDur(ms) {
+        if (ms <= 60000)
+            return '1 分钟内';
+        var m = Math.ceil(ms / 60000), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+        m %= 60;
+        return d ? d + ' 天' + (h ? ' ' + h + ' 小时' : '') + '后' : h ? h + ' 小时' + (m ? ' ' + m + ' 分钟' : '') + '后' : m + ' 分钟后';
+    }
+    function ctxEsc(s) {
+        return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
+    }
+    // 指示器里的分组名和额度名：先查专用短译名（词表里的同名词条可能带英文括注），再查词表
+    var CTX_NAMES = { 'System Prompt': '系统提示词', 'Messages': '消息', 'Tools': '工具', 'Tool Definitions': '工具定义', 'Customizations': '自定义项',
+        'Rules': '规则', 'Skills': '技能', 'MCP Servers': 'MCP 服务器', 'Conversation History': '对话历史', 'Attachments': '附件', 'Images': '图片',
+        'Chat Messages': '对话消息', 'Five Hour Limit Remaining': '5 小时额度', 'Weekly Limit Remaining': '每周额度', 'Daily Limit Remaining': '每日额度',
+        'Gemini Models': 'Gemini 模型', 'Claude and GPT models': 'Claude 和 GPT 模型', '5-hour limit': '5 小时额度', 'Weekly limit': '每周额度', '5-hour': '5 小时', 'Weekly': '每周', 'Daily': '每天' };
+    function ctxName(s) {
+        s = String(s);
+        return ctxEsc(CTX_NAMES[s.trim()] || translateText(s) || s);
+    }
+    function ctxLevel(r) {
+        var p = r && r.max ? r.used / r.max : 0;
+        return p >= 0.9 ? 'hi' : p >= 0.7 ? 'mid' : '';
+    }
+    function ctxStyle() {
+        if (document.getElementById('agzh-ctx-style'))
+            return;
+        var st = document.createElement('style');
+        st.id = 'agzh-ctx-style';
+        st.textContent =
+            '.agzh-ctx{display:inline-flex;align-items:center;gap:3px;height:28px;padding:0 5px;margin:0 1px;border:0;border-radius:14px;background:transparent;color:inherit;' +
+            'font:500 11px/1 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;opacity:.7;cursor:pointer;user-select:none;-webkit-app-region:no-drag}' +
+            '.agzh-ctx:hover,.agzh-ctx.open{opacity:1;background:rgba(127,127,127,.15)}' +
+            '.agzh-ctx svg{display:block;flex:none}.agzh-ctx .bg{stroke:currentColor;opacity:.25}.agzh-ctx .fg{stroke:currentColor;transition:stroke-dasharray .3s}' +
+            '.agzh-ctx.mid{opacity:.95;color:#d97706}.agzh-ctx.hi{opacity:1;color:#dc2626}' +
+            '#agzh-ctx-pop{position:fixed;z-index:2147483001;width:320px;max-height:70vh;overflow:auto;padding:12px 14px;border-radius:10px;border:1px solid rgba(127,127,127,.3);' +
+            'box-shadow:0 8px 28px rgba(0,0,0,.28);font:12px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}' +
+            '#agzh-ctx-pop h4{margin:10px 0 4px;font-size:12px;font-weight:600;opacity:.75}#agzh-ctx-pop h4:first-child{margin-top:0}' +
+            '#agzh-ctx-pop .row{display:flex;justify-content:space-between;gap:12px}#agzh-ctx-pop .row span:last-child{text-align:right;white-space:nowrap}' +
+            '#agzh-ctx-pop .sub{padding-left:10px;opacity:.75}#agzh-ctx-pop .note{opacity:.6;font-size:11px}' +
+            '#agzh-ctx-pop .bar{height:6px;border-radius:3px;background:rgba(127,127,127,.25);overflow:hidden;margin:4px 0 2px}' +
+            '#agzh-ctx-pop .bar i{display:block;height:100%;background:currentColor;opacity:.75}#agzh-ctx-pop .bar.mid i{background:#d97706;opacity:1}#agzh-ctx-pop .bar.hi i{background:#dc2626;opacity:1}' +
+            '#agzh-ctx-pop .foot{margin-top:10px;padding-top:6px;border-top:1px solid rgba(127,127,127,.2);opacity:.55;font-size:11px}';
+        (document.head || document.documentElement).appendChild(st);
+    }
+    function ctxRing(btn, r) {
+        var p = r && r.max ? Math.min(1, r.used / r.max) : 0, c = 2 * Math.PI * 6;
+        var key = (r && r.max ? Math.round(p * 1000) : -1) + '|' + ctxLevel(r);
+        if (btn.__agzhKey !== key) {
+            btn.__agzhKey = key;
+            btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle class="bg" cx="8" cy="8" r="6" fill="none" stroke-width="2"/>' +
+                '<circle class="fg" cx="8" cy="8" r="6" fill="none" stroke-width="2" stroke-linecap="round" transform="rotate(-90 8 8)" stroke-dasharray="' +
+                (p * c).toFixed(2) + ' ' + c.toFixed(2) + '"/></svg><span>' + (r && r.max ? ctxPct(r) + '%' : '\u2014') + '</span>';
+            btn.className = 'agzh-ctx ' + ctxLevel(r) + (CTX.popBtn === btn ? ' open' : '');
+        }
+        var t = ctxSummary(r);
+        if (btn.title !== t) {
+            btn.title = t;
+            btn.setAttribute('aria-label', t.split('\n')[0]);
+        }
+    }
+    function ctxGroupsHtml(groups, total) {
+        var h = '';
+        for (var i = 0; i < groups.length && i < 12; i++) {
+            var g = groups[i], n = ctxN(g.numTokens);
+            if (!n)
+                continue;
+            h += '<div class="row sub"><span>' + ctxName(g.name || '?') + '</span><span>' + ctxK(n) + (total ? '（' + Math.round(n / total * 100) + '%）' : '') + '</span></div>';
+        }
+        return h;
+    }
+    function ctxPopHtml(r) {
+        var h = '<h4>上下文窗口</h4>';
+        if (r && r.max) {
+            var lv = ctxLevel(r);
+            h += '<div class="row"><span>' + ctxK(r.used) + ' / ' + ctxK(r.max) + '</span><span>' + ctxPct(r) + '%</span></div>' +
+                '<div class="bar ' + lv + '"><i style="width:' + Math.min(100, r.used / r.max * 100).toFixed(1) + '%"></i></div>';
+            if (r.compacted || r.compactions)
+                h += '<div class="note">' + (r.compactions ? '本对话已压缩 ' + r.compactions + ' 次' : '') + (r.compacted ? (r.compactions ? '，' : '') + '当前为压缩后的估算值' : '') + '</div>';
+            if (lv)
+                h += '<div class="note">上下文快满了，可以输入 /compact 压缩，或新开对话</div>';
+            h += ctxGroupsHtml(r.groups, r.used);
+        }
+        else
+            h += '<div class="note">暂无数据，发送一条消息后显示</div>';
+        if (r && r.tok) {
+            var t = r.tok;
+            h += '<h4>本对话累计 token' + (t.partial ? '（仅统计已加载部分）' : '') + '</h4>' +
+                '<div class="row"><span>输入</span><span>' + ctxK(t.input + t.cache) + '</span></div>' +
+                '<div class="row sub"><span>缓存命中</span><span>' + ctxK(t.cache) + '（' + ctxHit(t) + '%）</span></div>' +
+                '<div class="row sub"><span>未命中缓存</span><span>' + ctxK(t.input) + '</span></div>' +
+                '<div class="row"><span>输出</span><span>' + ctxK(t.output) + '</span></div>';
+            if (t.thinking || t.response)
+                h += '<div class="row sub"><span>思考</span><span>' + ctxK(t.thinking) + '</span></div><div class="row sub"><span>回复</span><span>' + ctxK(t.response) + '</span></div>';
+            h += '<div class="row"><span>模型调用</span><span>' + t.gens + ' 次</span></div>';
+            if (r.sub)
+                h += '<div class="row"><span>子智能体</span><span>输入 ' + ctxK(r.sub.input + r.sub.cache) + ' · 输出 ' + ctxK(r.sub.output) + '</span></div>';
+            if (t.usd > 0)
+                h += '<div class="row"><span>估算费用（按公开 API 价格）</span><span>$' + t.usd.toFixed(t.usd < 1 ? 3 : 2) + '</span></div>';
+        }
+        var qg = ctxQuota();
+        if (qg) {
+            h += '<h4>模型额度</h4>';
+            var now = Date.now();
+            for (var i = 0; i < qg.length; i++) {
+                var g = qg[i], bs = g.buckets || [];
+                if (qg.length > 1 || bs.length > 1)
+                    h += '<div class="row"><span>' + ctxName(g.displayName || '') + '</span><span></span></div>';
+                for (var j = 0; j < bs.length; j++) {
+                    var b = ctxBucket(bs[j]);
+                    if (b.off)
+                        continue;
+                    h += '<div class="row sub"><span>' + ctxName(b.name) + '</span><span>' + (b.frac != null ? '剩余 ' + Math.round(b.frac * 100) + '%' : '') +
+                        (b.reset > now && b.frac !== 1 ? ' · ' + ctxDur(b.reset - now) + '重置' : '') + '</span></div>';
+                }
+            }
+        }
+        h += '<div class="foot">数据来自本机 Antigravity（对话状态 + 本地语言服务），额度与官方设置页同源 · Alt+Shift+K 显示/隐藏</div>';
+        return h;
+    }
+    // 计算后颜色的不透明度：rgb()/rgba()、以及 oklch(... / 0.5) 这类带斜杠的写法（Tailwind 4 用 oklch）
+    function ctxAlpha(c) {
+        c = String(c || '').trim();
+        if (!c || c === 'transparent')
+            return 0;
+        var m = c.match(/\/\s*([\d.]+)(%?)\s*\)$/) || c.match(/^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)(%?)\s*\)$/);
+        if (!m)
+            return 1;
+        var a = parseFloat(m[1]);
+        return m[2] ? a / 100 : a;
+    }
+    // 弹窗底色：从按钮往上找第一个不透明的背景（输入框、侧栏常用半透明底色，直接拿来会透出下面的正文）
+    function ctxBg(el) {
+        for (var x = el; x && x.nodeType === 1; x = x.parentElement) {
+            var c = getComputedStyle(x).backgroundColor;
+            if (ctxAlpha(c) >= 0.99)
+                return c;
+        }
+        var dark = matchMedia('(prefers-color-scheme: dark)').matches || /dark/.test(document.documentElement.className + ' ' + (document.body && document.body.className));
+        return dark ? '#1f1f1f' : '#ffffff';
+    }
+    function ctxClose() {
+        if (CTX.pop && CTX.pop.parentNode)
+            CTX.pop.parentNode.removeChild(CTX.pop);
+        if (CTX.popBtn)
+            CTX.popBtn.classList.remove('open');
+        CTX.pop = CTX.popBtn = null;
+    }
+    function ctxPopUpdate() {
+        var btn = CTX.popBtn, pop = CTX.pop;
+        if (!btn || !pop)
+            return;
+        if (!btn.isConnected)
+            return ctxClose();
+        var html = ctxPopHtml(btn.__agzhData);
+        if (pop.__agzhHtml !== html) {
+            pop.__agzhHtml = html;
+            pop.innerHTML = html;
+        }
+        var rc = btn.getBoundingClientRect(), w = pop.offsetWidth || 320;
+        pop.style.left = Math.round(Math.max(8, Math.min(rc.right - w, innerWidth - w - 8))) + 'px';
+        pop.style.bottom = Math.round(Math.max(8, innerHeight - rc.top + 8)) + 'px';
+    }
+    function ctxOpen(btn) {
+        if (CTX.popBtn === btn)
+            return ctxClose();
+        ctxClose();
+        var pop = document.createElement('div');
+        pop.id = 'agzh-ctx-pop';
+        pop.setAttribute('data-agzh-skip', '');
+        pop.setAttribute('role', 'dialog');
+        pop.style.background = ctxBg(btn);
+        pop.style.color = getComputedStyle(btn).color;
+        document.body.appendChild(pop);
+        CTX.pop = pop;
+        CTX.popBtn = btn;
+        btn.classList.add('open');
+        ctxQuotaSync(false);
+        ctxPopUpdate();
+    }
+    function ctxMake() {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'agzh-ctx';
+        b.setAttribute('data-agzh-skip', '');
+        // 不抢输入框焦点；点击不冒泡到输入框（避免触发官方的聚焦/提交逻辑）
+        b.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); });
+        b.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            safe(function () { ctxOpen(b); });
+        });
+        return b;
+    }
+    // 每秒：给每个输入框（.agy-composer-footer）右侧按钮组挂上圆环，并刷新数据
+    function ctxTick() {
+        var foots = document.querySelectorAll('.agy-composer-footer');
+        if (!CTX.on) {
+            var olds = document.querySelectorAll('.agzh-ctx');
+            for (var i = 0; i < olds.length; i++)
+                olds[i].parentNode.removeChild(olds[i]);
+            ctxClose();
+            return;
+        }
+        for (var k = 0; k < foots.length; k++) {
+            var right = foots[k].lastElementChild;
+            if (!right || right === foots[k].firstElementChild || !right.lastElementChild)
+                continue;
+            var btn = right.querySelector(':scope > .agzh-ctx');
+            if (!btn) {
+                btn = ctxMake();
+                right.insertBefore(btn, right.lastElementChild);
+            }
+            var id = ctxLocate(foots[k]);
+            var st = ctxState(id);
+            if (st && !st.costSummary)
+                ctxGenSync(id, st);
+            var ge = id && CTX.gen.get(id);
+            if (ge)
+                ge.t.partial = ge.off < ctxN(st && st.trajectorySlice && st.trajectorySlice.totalGeneratorMetadataLength);
+            var r = ctxRead(st, ge && ge.off ? ge.t : null);
+            btn.__agzhData = r;
+            ctxRing(btn, r);
+        }
+        if (CTX.pop)
+            ctxQuotaSync(false);
+        ctxPopUpdate();
+    }
+    function ctxToggle(on, fromMain) {
+        on = !!on;
+        if (on === CTX.on)
+            return;
+        CTX.on = on;
+        if (!fromMain)
+            safe(function () { console.debug('__agzh__:' + JSON.stringify({ ctxMeter: on })); });
+        ctxTick();
+    }
+    function ctxStart() {
+        ctxStyle();
+        document.addEventListener('mousedown', function (e) {
+            if (CTX.pop && !CTX.pop.contains(e.target) && !(CTX.popBtn && CTX.popBtn.contains(e.target)))
+                ctxClose();
+        }, true);
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && CTX.pop)
+                ctxClose();
+            if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyK') {
+                e.preventDefault();
+                e.stopPropagation();
+                safe(function () { ctxToggle(!CTX.on); });
+            }
+        }, true);
+        setInterval(function () { safe(ctxTick); }, 1000);
+        safe(ctxTick);
+    }
     // 测试钩子：离线回归测试时导出匹配函数，不接触 DOM
     if (typeof window.__agZhTestHook === 'function') {
-        window.__agZhTestHook({ zh: zh, translateText: translateText, MAP: MAP, REGEX_MAP: REGEX_MAP, PREFIX_MAP: PREFIX_MAP, DYNAMIC_MAP: DYNAMIC_MAP, MT: MT, mtWorth: mtWorth, mtLabel: mtLabel, mtMask: mtMask, mtInline: mtInline });
+        window.__agZhTestHook({ zh: zh, translateText: translateText, MAP: MAP, REGEX_MAP: REGEX_MAP, PREFIX_MAP: PREFIX_MAP, DYNAMIC_MAP: DYNAMIC_MAP, MT: MT, mtWorth: mtWorth, mtLabel: mtLabel, mtMask: mtMask, mtInline: mtInline,
+            ctxRead: ctxRead, ctxAddUsage: ctxAddUsage, ctxK: ctxK, ctxSummary: ctxSummary, ctxBucket: ctxBucket, ctxAlpha: ctxAlpha });
         return;
     }
     function start() {
@@ -4992,6 +5691,7 @@ function agZhRenderer() {
             attributeFilter: ATTR_KEYS,
         });
         safe(mtStart);
+        safe(ctxStart);
     }
     if (document.body)
         start();
@@ -5004,10 +5704,10 @@ var RENDERER_BODY = '(' + agZhRenderer.toString() + ')();';
 function rendererConfig() {
     try {
         var s = require("./i18n-zh-main").readSettings();
-        return { bilingual: s.bilingual === true };
+        return { bilingual: s.bilingual === true, ctxMeter: s.ctxMeter !== false };
     }
     catch (e) {
-        return { bilingual: false };
+        return { bilingual: false, ctxMeter: true };
     }
 }
 Object.defineProperty(exports, "RENDERER_SCRIPT", {
