@@ -5507,6 +5507,7 @@ function agZhRenderer() {
                 }
             }
         }
+        h += '<a class="agzh-usage-link" data-agzh-act="usage" role="button">查看全部用量统计（热力图）›</a>';
         h += '<div class="foot">数据来自本机 Antigravity（对话状态 + 本地语言服务），额度与官方设置页同源 · Alt+Shift+K 显示/隐藏</div>';
         return h;
     }
@@ -5563,6 +5564,10 @@ function agZhRenderer() {
         pop.setAttribute('role', 'dialog');
         pop.style.background = ctxBg(btn);
         pop.style.color = getComputedStyle(btn).color;
+        pop.addEventListener('click', function (e) {
+            if (e.target.closest && e.target.closest('[data-agzh-act="usage"]'))
+                safe(function () { ctxClose(); usgOpen(); });
+        });
         document.body.appendChild(pop);
         CTX.pop = pop;
         CTX.popBtn = btn;
@@ -5645,10 +5650,480 @@ function agZhRenderer() {
         setInterval(function () { safe(ctxTick); }, 1000);
         safe(ctxTick);
     }
+    // =====================================================================================
+    // 用量统计面板（GitHub 风格热力图）：上下文弹窗底部「用量统计」或 Alt+Shift+U 打开
+    //   数据由主进程后台线程只读扫描本机对话库汇总（见 i18n-zh-main.js usageWorker），这里只做筛选、计价和绘制
+    //   总 token = 输入 + 缓存读取 + 缓存写入 + 输出；费用按公开 API 标准价估算（USG_PRICES）
+    // =====================================================================================
+    var USG = { open: false, mask: null, box: null, data: null, loading: false, err: '', timer: 0, range: 'y', metric: 'calls', fam: '', sel: '', exp: {}, famKeys: [], scrollEnd: true };
+    var USG_EFFORT = /^(minimal|low|medium|high|xhigh|max)$/i;
+    // 模型编号 → { fam: 合并后的模型名, variant: 强度/版本 }。优先用官方显示名「Gemini 4 Hydrogen (XHigh)」，没有时从内部名推出
+    function usgModel(id, models) {
+        var m = (models && models[id]) || {}, disp = String(m.display || '').trim(), name = String(m.name || '').trim();
+        var mm = disp.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+        if (mm && USG_EFFORT.test(mm[2]))
+            return { fam: mm[1], variant: mm[2] };
+        if (disp)
+            return { fam: disp, variant: '标准' };
+        if (!name)
+            return { fam: '未知模型 #' + id, variant: '标准' };
+        var parts = name.split('-'), tail = [];
+        while (parts.length > 2 && /^(minimal|low|medium|high|xhigh|max|tiered|trial|n)$/i.test(parts[parts.length - 1]))
+            tail.unshift(parts.pop());
+        var out = [];
+        for (var i = 0; i < parts.length; i++) {
+            var p = parts[i];
+            if (/^\d+$/.test(p) && out.length && /^\d+(\.\d+)?$/.test(out[out.length - 1]) && out[out.length - 1].indexOf('.') < 0)
+                out[out.length - 1] += '.' + p;
+            else if (p === 'lite' && out.length && out[out.length - 1] === 'Flash')
+                out[out.length - 1] = 'Flash-Lite';
+            else
+                out.push(/^[a-z]/.test(p) ? p.charAt(0).toUpperCase() + p.slice(1) : p);
+        }
+        var eff = '';
+        for (var j = 0; j < tail.length; j++)
+            if (USG_EFFORT.test(tail[j]))
+                eff = tail[j].toLowerCase() === 'xhigh' ? 'XHigh' : tail[j].charAt(0).toUpperCase() + tail[j].slice(1).toLowerCase();
+        return { fam: out.join(' '), variant: eff || (tail.length ? tail.join(' ') : '标准') };
+    }
+    // 公开 API 标准价（美元 / 百万 token）：[截止日期（含）, 输入, 缓存读取, 输出, 缓存写入]，按调用日期取价
+    //   来源：ai.google.dev/gemini-api/docs/pricing、platform.claude.com 价目页（2026-12 查）；Gemini 4 Hydrogen 为第三方整理价
+    var USG_PRICES = [
+        [/^claude opus 5\.5$/i, [[null, 4, 0.2, 20, 5]]],
+        [/^claude sonnet 5\.5$/i, [[null, 2, 0.1, 10, 2.5]]],
+        [/^gemini 4 neon$/i, [[null, 3, 0.15, 15, 0]]],
+        [/^(gemini 4 (argon|carbon)|orchestrator \(argon\))$/i, [['2026-11-30', 2, 0.1, 10, 0], [null, 4, 0.2, 20, 0]]],
+        [/^gemini 4 hydrogen$/i, [[null, 1.5, 0.075, 7.5, 0]]],
+        [/^gemini 3\.[678] flash$/i, [['2026-12-31', 0.75, 0.075, 3.75, 0], [null, 1.5, 0.15, 7.5, 0]]],
+        [/^gemini 3\.5 flash-lite$/i, [[null, 0.3, 0.03, 2.5, 0]]],
+    ];
+    function usgPrice(fam, day) {
+        for (var i = 0; i < USG_PRICES.length; i++) {
+            if (!USG_PRICES[i][0].test(fam))
+                continue;
+            var t = USG_PRICES[i][1];
+            for (var j = 0; j < t.length; j++)
+                if (!t[j][0] || day <= t[j][0])
+                    return t[j];
+        }
+        return null;
+    }
+    // row: [日期, 模型, 调用, 输入, 缓存读取, 缓存写入, 输出, 思考, 回复]
+    function usgCost(r, p) {
+        return (r[3] * p[1] + r[4] * p[2] + r[6] * p[3] + r[5] * p[4]) / 1e6;
+    }
+    function usgZero() {
+        return { calls: 0, input: 0, cache: 0, cw: 0, output: 0, think: 0, resp: 0, usd: 0, unpriced: 0 };
+    }
+    function usgAdd(o, r, usd, priced) {
+        o.calls += r[2];
+        o.input += r[3];
+        o.cache += r[4];
+        o.cw += r[5];
+        o.output += r[6];
+        o.think += r[7];
+        o.resp += r[8];
+        o.usd += usd;
+        if (!priced)
+            o.unpriced += r[2];
+    }
+    function usgTok(o) {
+        return o.input + o.cache + o.cw + o.output;
+    }
+    function usgVal(o, metric) {
+        return !o ? 0 : metric === 'tok' ? usgTok(o) : metric === 'io' ? o.input + o.output : metric === 'usd' ? o.usd : o.calls;
+    }
+    function usgP2(n) {
+        return (n < 10 ? '0' : '') + n;
+    }
+    function usgFmt(d) {
+        return d.getFullYear() + '-' + usgP2(d.getMonth() + 1) + '-' + usgP2(d.getDate());
+    }
+    function usgDate(s) {
+        return new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+    }
+    function usgShift(s, n) {
+        var d = usgDate(s);
+        d.setDate(d.getDate() + n);
+        return usgFmt(d);
+    }
+    // 周一为一周第一天：0 = 周一 … 6 = 周日
+    function usgWd(s) {
+        return (usgDate(s).getDay() + 6) % 7;
+    }
+    // 按范围（'y' 近一年 / '2026' 某年 / 'all' 全部）和模型筛选，汇总出热力图、概览和分模型表需要的数据
+    function usgBuild(p, range, fam, today) {
+        today = today || usgFmt(new Date());
+        var rows = (p && p.rows) || [], models = (p && p.models) || {};
+        var first = rows.length ? rows[0][0] : today, start, end;
+        if (range === 'all') {
+            start = first < today ? first : today;
+            end = today;
+        }
+        else if (/^\d{4}$/.test(range)) {
+            start = range + '-01-01';
+            end = range + '-12-31';
+        }
+        else {
+            start = usgShift(today, -364);
+            end = today;
+        }
+        var days = {}, famMap = {}, allFams = {}, years = {}, tot = usgZero();
+        for (var i = 0; i < rows.length; i++) {
+            var r = rows[i], mi = usgModel(r[1], models);
+            years[r[0].slice(0, 4)] = 1;
+            allFams[mi.fam] = (allFams[mi.fam] || 0) + r[2];
+            if (r[0] < start || r[0] > end || (fam && mi.fam !== fam))
+                continue;
+            var pr = usgPrice(mi.fam, r[0]), usd = pr ? usgCost(r, pr) : 0;
+            usgAdd(tot, r, usd, !!pr);
+            var d = days[r[0]] || (days[r[0]] = { t: usgZero(), by: {} });
+            usgAdd(d.t, r, usd, !!pr);
+            var db = d.by[mi.fam] || (d.by[mi.fam] = usgZero());
+            usgAdd(db, r, usd, !!pr);
+            var f = famMap[mi.fam] || (famMap[mi.fam] = { name: mi.fam, t: usgZero(), vars: {}, priced: !!pr });
+            usgAdd(f.t, r, usd, !!pr);
+            var v = f.vars[mi.variant] || (f.vars[mi.variant] = { name: mi.variant, t: usgZero() });
+            usgAdd(v.t, r, usd, !!pr);
+        }
+        var fams = Object.keys(famMap).map(function (k) {
+            var f = famMap[k];
+            f.vars = Object.keys(f.vars).map(function (x) { return f.vars[x]; }).sort(function (a, b) { return b.t.calls - a.t.calls; });
+            return f;
+        }).sort(function (a, b) { return b.t.calls - a.t.calls; });
+        var keys = Object.keys(days).filter(function (k) { return days[k].t.calls > 0; }).sort();
+        var longest = 0, run = 0, prev = '', busiest = '';
+        for (var j = 0; j < keys.length; j++) {
+            run = prev && usgShift(prev, 1) === keys[j] ? run + 1 : 1;
+            prev = keys[j];
+            if (run > longest)
+                longest = run;
+            if (!busiest || days[keys[j]].t.calls > days[busiest].t.calls)
+                busiest = keys[j];
+        }
+        var cur = 0, c = days[today] && days[today].t.calls ? today : usgShift(today, -1);
+        while (days[c] && days[c].t.calls) {
+            cur++;
+            c = usgShift(c, -1);
+        }
+        return { start: start, end: end, today: today, days: days, fams: fams, tot: tot, active: keys.length, longest: longest, current: cur, busiest: busiest,
+            years: Object.keys(years).sort().reverse(), allFams: Object.keys(allFams).sort(function (a, b) { return allFams[b] - allFams[a]; }) };
+    }
+    // 颜色分档：非零值按四分位切成 1–4 档（同 GitHub）
+    function usgLevels(vals) {
+        var nz = vals.filter(function (x) { return x > 0; }).sort(function (a, b) { return a - b; });
+        if (!nz.length)
+            return [0, 0, 0];
+        var q = function (f) { return nz[Math.min(nz.length - 1, Math.floor(f * nz.length))]; };
+        return [q(0.25), q(0.5), q(0.75)];
+    }
+    function usgLevel(v, th) {
+        return v <= 0 ? 0 : v <= th[0] ? 1 : v <= th[1] ? 2 : v <= th[2] ? 3 : 4;
+    }
+    var USG_PAL = { light: ['#ebedf0', '#9be9a8', '#40c463', '#30a14e', '#216e39'], dark: ['#2d333b', '#0e4429', '#006d32', '#26a641', '#39d353'] };
+    var USG_WD = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    function usgNum(n) {
+        return Math.round(n).toLocaleString('en-US');
+    }
+    function usgUsd(n) {
+        return '$' + (n >= 100 ? usgNum(n) : n >= 1 ? n.toFixed(2) : n > 0 ? n.toFixed(3) : '0');
+    }
+    function usgTip(day, o, topFam) {
+        if (!o || !o.calls)
+            return day + ' ' + USG_WD[usgWd(day)] + '\n没有模型调用';
+        return day + ' ' + USG_WD[usgWd(day)] + '\n调用 ' + usgNum(o.calls) + ' 次 · token ' + ctxK(usgTok(o)) +
+            '\n输入 ' + ctxK(o.input) + ' · 缓存读取 ' + ctxK(o.cache) + ' · 输出 ' + ctxK(o.output) +
+            '\n估算 ' + usgUsd(o.usd) + (o.unpriced ? '（' + usgNum(o.unpriced) + ' 次无价目）' : '') + (topFam ? '\n主要模型：' + topFam : '');
+    }
+    function usgTop(by) {
+        var best = '', n = -1;
+        for (var k in by)
+            if (by[k].calls > n) {
+                n = by[k].calls;
+                best = k;
+            }
+        return best;
+    }
+    function usgDark(bg) {
+        var m = String(bg).match(/^rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/);
+        if (m)
+            return (0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3]) / 255 < 0.5;
+        var l = String(bg).match(/^oklch\(\s*([\d.]+)(%?)/);
+        if (l)
+            return (l[2] ? l[1] / 100 : +l[1]) < 0.6;
+        return matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+    function usgStyle() {
+        if (document.getElementById('agzh-usage-style'))
+            return;
+        var st = document.createElement('style');
+        st.id = 'agzh-usage-style';
+        st.textContent =
+            '#agzh-usage-mask{position:fixed;inset:0;z-index:2147483002;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}' +
+            '#agzh-usage{width:min(960px,96vw);max-height:88vh;overflow:auto;box-sizing:border-box;padding:16px 20px;border-radius:12px;border:1px solid rgba(127,127,127,.3);' +
+            'box-shadow:0 12px 40px rgba(0,0,0,.35);font:12px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;text-align:left}' +
+            '#agzh-usage .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}#agzh-usage .hd b{font-size:14px;margin-right:auto}' +
+            '#agzh-usage select,#agzh-usage button{background:transparent;color:inherit;border:1px solid rgba(127,127,127,.35);border-radius:6px;padding:2px 8px;font:inherit;cursor:pointer}' +
+            '#agzh-usage button:hover{background:rgba(127,127,127,.15)}#agzh-usage select option{background:var(--agzh-bg);color:var(--agzh-fg)}' +
+            '#agzh-usage .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}' +
+            '#agzh-usage .card{border:1px solid rgba(127,127,127,.25);border-radius:8px;padding:8px 10px}#agzh-usage .card .l{opacity:.65}' +
+            '#agzh-usage .card .v{font-size:18px;font-weight:600;line-height:1.4}#agzh-usage .card .s{opacity:.6;font-size:11px}' +
+            '#agzh-usage .hm{overflow-x:auto;padding:2px 0 6px}#agzh-usage .hm-wrap{display:inline-block}' +
+            '#agzh-usage .hm-mon{display:grid;gap:3px;margin-left:30px;height:15px;font-size:10px;opacity:.65}#agzh-usage .hm-mon span{white-space:nowrap}' +
+            '#agzh-usage .hm-body{display:flex}#agzh-usage .hm-wd{display:grid;grid-template-rows:repeat(7,13px);gap:3px;width:26px;margin-right:4px;font-size:10px;line-height:13px;opacity:.65}' +
+            '#agzh-usage .hm-grid{display:grid;grid-template-rows:repeat(7,13px);grid-auto-flow:column;gap:3px}' +
+            '#agzh-usage .hm-grid i{display:block;width:13px;height:13px;border-radius:2px;cursor:pointer;outline:1px solid rgba(127,127,127,.12);outline-offset:-1px}' +
+            '#agzh-usage .hm-grid i.x{visibility:hidden}#agzh-usage .hm-grid i.sel{outline:2px solid currentColor;outline-offset:-1px}' +
+            '#agzh-usage .legend{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;opacity:.75;margin-top:4px}' +
+            '#agzh-usage .legend span{display:inline-flex;align-items:center;gap:3px}#agzh-usage .legend i{display:inline-block;width:13px;height:13px;border-radius:2px}' +
+            '#agzh-usage h5{margin:16px 0 6px;font-size:12px;font-weight:600;opacity:.85}' +
+            '#agzh-usage table{width:100%;border-collapse:collapse}#agzh-usage th{font-weight:500;opacity:.6}' +
+            '#agzh-usage th,#agzh-usage td{padding:4px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid rgba(127,127,127,.12)}' +
+            '#agzh-usage th:first-child,#agzh-usage td:first-child{text-align:left;white-space:normal}' +
+            '#agzh-usage tr.fam{cursor:pointer}#agzh-usage tr.fam:hover{background:rgba(127,127,127,.1)}#agzh-usage tr.var td{opacity:.72;font-size:11px}#agzh-usage tr.var td:first-child{padding-left:26px}' +
+            '#agzh-usage .tw{display:inline-block;width:12px;opacity:.6}' +
+            '#agzh-usage .share{display:inline-block;width:56px;height:6px;border-radius:3px;background:rgba(127,127,127,.2);vertical-align:middle;margin-left:6px;overflow:hidden}' +
+            '#agzh-usage .share i{display:block;height:100%;background:#30a14e}#agzh-usage .note{opacity:.6;font-size:11px}' +
+            '#agzh-usage .msg{padding:40px 0;text-align:center;opacity:.7}' +
+            '#agzh-usage .foot{margin-top:14px;padding-top:8px;border-top:1px solid rgba(127,127,127,.2);opacity:.55;font-size:11px}' +
+            '#agzh-ctx-pop .agzh-usage-link{display:block;margin-top:8px;text-align:right;cursor:pointer;text-decoration:underline;opacity:.8}#agzh-ctx-pop .agzh-usage-link:hover{opacity:1}';
+        (document.head || document.documentElement).appendChild(st);
+    }
+    function usgSel(act, cur, opts) {
+        var h = '<select data-u="' + act + '">';
+        for (var i = 0; i < opts.length; i++)
+            h += '<option value="' + ctxEsc(opts[i][0]) + '"' + (opts[i][0] === cur ? ' selected' : '') + '>' + ctxEsc(opts[i][1]) + '</option>';
+        return h + '</select>';
+    }
+    function usgRow(label, o, share, cls, act) {
+        return '<tr class="' + cls + '"' + (act ? ' data-u="' + act + '"' : '') + '><td>' + label + '</td><td>' + usgNum(o.calls) + '</td><td>' + ctxK(o.input) + '</td><td>' + ctxK(o.cache) +
+            '</td><td>' + ctxK(o.output) + (o.think ? '<span class="note">（思考 ' + ctxK(o.think) + '）</span>' : '') + '</td><td>' + ctxK(usgTok(o)) + '</td><td>' +
+            (o.unpriced >= o.calls ? '—' : usgUsd(o.usd) + (o.unpriced ? '*' : '')) + '</td><td>' + (share != null ? (share > 0 && share < 0.005 ? '<1' : Math.round(share * 100)) + '%<span class="share"><i style="width:' + (share * 100).toFixed(1) + '%"></i></span>' : '') + '</td></tr>';
+    }
+    var USG_HEAD = '<tr><th>模型</th><th>调用</th><th>输入</th><th>缓存读取</th><th>输出</th><th>总 token</th><th>估算费用</th><th>占比</th></tr>';
+    var USG_METRICS = [['calls', '调用次数'], ['tok', '总 token'], ['io', '输入 + 输出（不含缓存）'], ['usd', '估算费用']];
+    function usgHtml() {
+        var h = '<div class="hd"><b>Antigravity 用量统计</b>';
+        var p = USG.data;
+        if (!p || !p.ok) {
+            h += '<button data-u="close" title="关闭（Esc）">×</button></div>';
+            return h + '<div class="msg">' + (USG.err ? ctxEsc(USG.err) : '正在统计本机对话…（首次需要几秒）') + '</div>';
+        }
+        var B = usgBuild(p, USG.range, USG.fam), M = USG.metric;
+        var ro = [['y', '近一年']];
+        for (var i = 0; i < B.years.length; i++)
+            ro.push([B.years[i], B.years[i] + ' 年']);
+        ro.push(['all', '全部']);
+        var fo = [['', '全部模型']];
+        for (var j = 0; j < B.allFams.length; j++)
+            fo.push([B.allFams[j], B.allFams[j]]);
+        h += usgSel('range', USG.range, ro) + usgSel('metric', M, USG_METRICS) + usgSel('fam', USG.fam, fo) +
+            '<button data-u="refresh" title="重新扫描本机对话">' + (USG.loading ? '统计中…' : '刷新') + '</button><button data-u="close" title="关闭（Esc）">×</button></div>';
+        var t = B.tot, hit = t.input + t.cache ? Math.round(t.cache / (t.input + t.cache) * 100) : 0;
+        var card = function (l, v, s) { return '<div class="card"><div class="l">' + l + '</div><div class="v">' + v + '</div><div class="s">' + (s || '&nbsp;') + '</div></div>'; };
+        h += '<div class="cards">' +
+            card('模型调用', usgNum(t.calls) + ' 次', B.active ? '日均 ' + usgNum(t.calls / B.active) + ' 次（按活跃日）' : '') +
+            card('总 token', ctxK(usgTok(t)), '输入 ' + ctxK(t.input) + ' · 缓存读取 ' + ctxK(t.cache) + ' · 输出 ' + ctxK(t.output)) +
+            card('缓存命中率', hit + '%', '思考 ' + ctxK(t.think) + ' · 回复 ' + ctxK(t.resp)) +
+            card('估算费用', usgUsd(t.usd), t.unpriced ? usgNum(t.unpriced) + ' 次调用无公开价格，未计入' : '按公开 API 标准价') +
+            card('活跃天数', B.active + ' 天', '最长连续 ' + B.longest + ' 天 · 当前连续 ' + B.current + ' 天') +
+            card('最忙的一天', B.busiest ? B.busiest.slice(5).replace('-', '/') : '—', B.busiest ? usgNum(B.days[B.busiest].t.calls) + ' 次 · ' + ctxK(usgTok(B.days[B.busiest].t)) + ' token' : '') +
+            '</div>';
+        // 热力图：按周排列，周一在最上
+        var gs = usgShift(B.start, -usgWd(B.start)), cells = '', mons = '', labs = [], vals = [], col = 0, lastMon = '';
+        for (var d = gs; d <= B.end; d = usgShift(d, 1))
+            if (d >= B.start && B.days[d])
+                vals.push(usgVal(B.days[d].t, M));
+        var th = usgLevels(vals), pal = USG.pal;
+        for (var w = gs; w <= B.end; w = usgShift(w, 7), col++) {
+            for (var k = 0; k < 7; k++) {
+                var day = usgShift(w, k), out = day < B.start || day > B.end || day > B.today;
+                if ((k === 0 && col === 0) || (!out && day.slice(8) === '01')) {
+                    var mo = day < B.start ? B.start.slice(0, 7) : day.slice(0, 7);
+                    if (mo !== lastMon) {
+                        lastMon = mo;
+                        labs.push([col, +mo.slice(5, 7)]);
+                    }
+                }
+                if (out) {
+                    cells += '<i class="x"></i>';
+                    continue;
+                }
+                var o = B.days[day] && B.days[day].t, lv = usgLevel(usgVal(o, M), th);
+                cells += '<i data-u="day:' + day + '"' + (USG.sel === day ? ' class="sel"' : '') + ' style="background:' + pal[lv] + '" title="' +
+                    ctxEsc(usgTip(day, o, o && usgTop(B.days[day].by))) + '"></i>';
+            }
+        }
+        for (var li = 0; li < labs.length; li++)
+            if (li === labs.length - 1 || labs[li + 1][0] - labs[li][0] >= 3)
+                mons += '<span style="grid-column:' + (labs[li][0] + 1) + '">' + labs[li][1] + ' 月</span>';
+        var lg = '';
+        for (var q = 0; q < 5; q++)
+            lg += '<i style="background:' + pal[q] + '"></i>';
+        h += '<div class="hm"><div class="hm-wrap"><div class="hm-mon" style="grid-template-columns:repeat(' + col + ',13px)">' + mons + '</div>' +
+            '<div class="hm-body"><div class="hm-wd"><span>一</span><span></span><span>三</span><span></span><span>五</span><span></span><span></span></div>' +
+            '<div class="hm-grid">' + cells + '</div></div></div></div>' +
+            '<div class="legend"><span>' + ctxEsc(B.start) + ' ~ ' + ctxEsc(B.end > B.today ? B.today : B.end) + ' · 着色：' + ctxEsc(USG_METRICS.filter(function (x) { return x[0] === M; })[0][1]) +
+            '</span><span>少 ' + lg + ' 多</span></div>';
+        if (USG.sel && B.days[USG.sel]) {
+            var sd = B.days[USG.sel], ks = Object.keys(sd.by).sort(function (a, b) { return sd.by[b].calls - sd.by[a].calls; });
+            h += '<h5>' + ctxEsc(USG.sel) + ' ' + USG_WD[usgWd(USG.sel)] + ' 明细</h5><table>' + USG_HEAD;
+            for (var s = 0; s < ks.length; s++)
+                h += usgRow(ctxEsc(ks[s]), sd.by[ks[s]], usgVal(sd.t, M) ? usgVal(sd.by[ks[s]], M) / usgVal(sd.t, M) : 0, '', '');
+            h += '</table>';
+        }
+        else if (USG.sel)
+            h += '<h5>' + ctxEsc(USG.sel) + ' ' + USG_WD[usgWd(USG.sel)] + '</h5><div class="note">这一天没有模型调用</div>';
+        h += '<h5>分模型统计<span class="note">（点击展开各强度）</span></h5><table>' + USG_HEAD;
+        USG.famKeys = [];
+        var all = usgVal(t, M);
+        for (var f = 0; f < B.fams.length; f++) {
+            var fm = B.fams[f], open = !!USG.exp[fm.name];
+            USG.famKeys.push(fm.name);
+            h += usgRow('<span class="tw">' + (open ? '▾' : '▸') + '</span>' + ctxEsc(fm.name), fm.t, all ? usgVal(fm.t, M) / all : 0, 'fam', 'fam:' + f);
+            if (open)
+                for (var v = 0; v < fm.vars.length; v++)
+                    h += usgRow(ctxEsc(fm.vars[v].name), fm.vars[v].t, fm.t.calls ? fm.vars[v].t.calls / fm.t.calls : 0, 'var', '');
+        }
+        if (!B.fams.length)
+            h += '<tr><td colspan="8" class="note">这个范围内没有模型调用</td></tr>';
+        h += '</table>';
+        var n = p.convs || {};
+        h += '<div class="foot">数据来自本机对话库（当前 ' + (n.active || 0) + ' 个、归档 ' + (n.archive || 0) + ' 个、已删除但保留统计 ' + (n.gone || 0) + ' 个），只读统计每次模型调用的时间和 token，不读对话内容；' +
+            '本机登录过的所有账号合并计算。总 token = 输入 + 缓存读取 + 缓存写入 + 输出。费用按公开 API 标准价估算（不含免费额度、批量折扣和长上下文加价），' +
+            '与订阅额度的实际扣减无关；Gemini 4 Hydrogen 价格为第三方整理，带 * 的表示部分调用无公开价格。统计于 ' + new Date(p.at).toLocaleString('zh-CN', { hour12: false }) +
+            ' · Alt+Shift+U 打开/关闭</div>';
+        return h;
+    }
+    function usgRender() {
+        if (!USG.open || !USG.box)
+            return;
+        var hm = USG.box.querySelector('.hm'), sl = hm ? hm.scrollLeft : 0, st = USG.box.scrollTop;
+        USG.box.innerHTML = usgHtml();
+        USG.box.scrollTop = st;
+        hm = USG.box.querySelector('.hm');
+        if (hm) {
+            hm.scrollLeft = USG.scrollEnd ? hm.scrollWidth : sl;
+            USG.scrollEnd = false;
+        }
+    }
+    function usgRequest(force) {
+        USG.loading = true;
+        USG.err = '';
+        clearTimeout(USG.timer);
+        USG.timer = setTimeout(function () {
+            if (!USG.loading)
+                return;
+            USG.loading = false;
+            if (!USG.data)
+                USG.err = '主进程没有响应。如果刚更新过汉化包，请重新运行一键汉化.cmd 后再试';
+            safe(usgRender);
+        }, 60000);
+        safe(function () { console.debug('__agzh__:' + JSON.stringify({ usage: force ? 2 : 1 })); });
+    }
+    window.__agzhUsage = function (p) {
+        safe(function () {
+            USG.loading = false;
+            clearTimeout(USG.timer);
+            if (p && p.ok)
+                USG.data = p;
+            else
+                USG.err = '统计失败：' + ((p && p.err) || '未知错误');
+            usgRender();
+        });
+    };
+    function usgClose() {
+        USG.open = false;
+        if (USG.mask && USG.mask.parentNode)
+            USG.mask.parentNode.removeChild(USG.mask);
+        USG.mask = USG.box = null;
+    }
+    function usgOpen() {
+        if (USG.open)
+            return;
+        usgStyle();
+        var bg = ctxBg(document.querySelector('.agy-composer-footer') || document.body), fg = getComputedStyle(document.body).color, dark = usgDark(bg);
+        USG.pal = dark ? USG_PAL.dark : USG_PAL.light;
+        var mask = document.createElement('div');
+        mask.id = 'agzh-usage-mask';
+        mask.setAttribute('data-agzh-skip', '');
+        var box = document.createElement('div');
+        box.id = 'agzh-usage';
+        box.setAttribute('role', 'dialog');
+        box.setAttribute('aria-label', 'Antigravity 用量统计');
+        box.style.background = bg;
+        box.style.color = fg;
+        box.style.colorScheme = dark ? 'dark' : 'light';
+        box.style.setProperty('--agzh-bg', bg);
+        box.style.setProperty('--agzh-fg', fg);
+        mask.appendChild(box);
+        mask.addEventListener('mousedown', function (e) {
+            if (e.target === mask)
+                safe(usgClose);
+        });
+        box.addEventListener('click', function (e) {
+            safe(function () {
+                var el = e.target.closest && e.target.closest('[data-u]');
+                if (!el || el.tagName === 'SELECT')
+                    return;
+                var a = el.getAttribute('data-u');
+                if (a === 'close')
+                    return usgClose();
+                if (a === 'refresh')
+                    usgRequest(true);
+                else if (a.indexOf('day:') === 0)
+                    USG.sel = USG.sel === a.slice(4) ? '' : a.slice(4);
+                else if (a.indexOf('fam:') === 0) {
+                    var name = USG.famKeys[+a.slice(4)];
+                    if (name != null)
+                        USG.exp[name] = !USG.exp[name];
+                }
+                usgRender();
+            });
+        });
+        box.addEventListener('change', function (e) {
+            safe(function () {
+                var a = e.target.getAttribute && e.target.getAttribute('data-u');
+                if (a === 'range') {
+                    USG.range = e.target.value;
+                    USG.scrollEnd = true;
+                }
+                else if (a === 'metric')
+                    USG.metric = e.target.value;
+                else if (a === 'fam')
+                    USG.fam = e.target.value;
+                else
+                    return;
+                usgRender();
+            });
+        });
+        document.body.appendChild(mask);
+        USG.mask = mask;
+        USG.box = box;
+        USG.open = true;
+        USG.scrollEnd = true;
+        usgRender();
+        usgRequest(false);
+    }
+    function usgStart() {
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && USG.open) {
+                e.preventDefault();
+                e.stopPropagation();
+                safe(usgClose);
+            }
+            if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyU') {
+                e.preventDefault();
+                e.stopPropagation();
+                safe(function () { USG.open ? usgClose() : (ctxClose(), usgOpen()); });
+            }
+        }, true);
+    }
     // 测试钩子：离线回归测试时导出匹配函数，不接触 DOM
     if (typeof window.__agZhTestHook === 'function') {
         window.__agZhTestHook({ zh: zh, translateText: translateText, MAP: MAP, REGEX_MAP: REGEX_MAP, PREFIX_MAP: PREFIX_MAP, DYNAMIC_MAP: DYNAMIC_MAP, MT: MT, mtWorth: mtWorth, mtLabel: mtLabel, mtMask: mtMask, mtInline: mtInline,
-            ctxRead: ctxRead, ctxAddUsage: ctxAddUsage, ctxK: ctxK, ctxSummary: ctxSummary, ctxBucket: ctxBucket, ctxAlpha: ctxAlpha });
+            ctxRead: ctxRead, ctxAddUsage: ctxAddUsage, ctxK: ctxK, ctxSummary: ctxSummary, ctxBucket: ctxBucket, ctxAlpha: ctxAlpha,
+            usgModel: usgModel, usgPrice: usgPrice, usgCost: usgCost, usgBuild: usgBuild, usgLevels: usgLevels, usgLevel: usgLevel, usgDark: usgDark, usgHtml: usgHtml, USG: USG });
         return;
     }
     function start() {
@@ -5692,6 +6167,7 @@ function agZhRenderer() {
         });
         safe(mtStart);
         safe(ctxStart);
+        safe(usgStart);
     }
     if (document.body)
         start();

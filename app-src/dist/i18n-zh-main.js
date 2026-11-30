@@ -9,6 +9,7 @@
  *     原生菜单显示中文，但 JS 侧 item.label 保持英文，官方按 'File'/'View' 查找菜单、
  *     按 updateActions[label] 取更新动作等逻辑不受影响；托盘"N agents running"等动态标签同样生效
  *   - Notification.prototype.show（系统通知标题/正文）
+ *   - 用量统计：后台线程只读扫描本机对话库，按日期 × 模型汇总 token，供页面的热力图面板使用（见 usageWorker）
  *   - 渲染层设置桥（双语对照开关）：页面以 console.debug('__agzh__:{...}') 上报，保存到 userData/agzh-settings.json，
  *     下次注入时由 i18n-zh.js 的 RENDERER_SCRIPT 带回页面，并同步给其他已打开的窗口
  * 匹配规则：整串精确匹配 → 正则模板；多行文本逐行翻译；未收录保持原样。
@@ -17,6 +18,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.install = install;
 exports.translate = translate;
 exports.readSettings = readSettings;
+exports.usageWorker = usageWorker;
+exports.usagePayload = usagePayload;
 
 const EXACT = {
     // —— 应用菜单（Electron 默认菜单 role 文案） ——
@@ -350,6 +353,10 @@ function onRendererMessage(wc, msg) {
     if (!data || typeof data !== 'object') {
         return;
     }
+    if (data.usage === 1 || data.usage === 2) {
+        usageReply(wc, data.usage === 2);
+        return;
+    }
     if (!settingsPeers.has(wc)) {
         settingsPeers.add(wc);
         wc.once('destroyed', () => settingsPeers.delete(wc));
@@ -383,6 +390,301 @@ function hookSettingsBridge(app) {
     });
 }
 
+// ---------------------------------------------------------------------------
+// 用量统计（热力图）：后台线程只读扫描本机对话库 ~/.gemini/<应用>/conversations 与 archive/conversations，
+// 只读每一步 steps.metadata 里的时间和 token 用量（不读对话内容）；模型名从该模型首次出现的那条 gen_metadata 里取一次。
+// 按「对话 × 日期 × 模型」汇总，缓存在 userData/agzh-usage-cache.json：对话文件（含 -wal）没变就跳过，
+// 对话被删除后保留已统计的数据。页面发 {usage:1}（{usage:2} 强制重扫）请求，结果经 window.__agzhUsage 回传
+// ---------------------------------------------------------------------------
+const USAGE_VER = 1;
+// 在 worker 线程里执行，必须自包含（以源码字符串传入 worker）
+// wd: { dirs: [{ dir, src }], convs: 旧缓存, models: 旧模型名 }；返回 { convs, models, stats }
+function usageWorker(wd) {
+    const fs = require('fs'), path = require('path');
+    const { DatabaseSync } = require('node:sqlite');
+    // 最小 protobuf 读取：逐字段回调 cb(字段号, 线型, 数值 | 起点, 终点)；结构不对返回 false
+    function each(b, s, e, cb) {
+        let i = s;
+        const vr = () => {
+            let v = 0, m = 1, x;
+            do {
+                if (i >= e)
+                    throw 0;
+                x = b[i++];
+                v += (x & 127) * m;
+                m *= 128;
+            } while (x & 128);
+            return v;
+        };
+        try {
+            while (i < e) {
+                const k = vr(), fn = Math.floor(k / 8), wt = k % 8;
+                if (wt === 0)
+                    cb(fn, 0, vr(), 0);
+                else if (wt === 2) {
+                    const l = vr();
+                    if (i + l > e)
+                        return false;
+                    cb(fn, 2, i, i + l);
+                    i += l;
+                }
+                else if (wt === 1)
+                    i += 8;
+                else if (wt === 5)
+                    i += 4;
+                else
+                    return false;
+            }
+        }
+        catch (x) {
+            return false;
+        }
+        return i === e;
+    }
+    const str = (b, s, e) => Buffer.from(b.buffer, b.byteOffset + s, e - s).toString('utf8');
+    const p2 = (n) => (n < 10 ? '0' : '') + n;
+    const dayKey = (sec) => {
+        const d = new Date(sec * 1000);
+        return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+    };
+    // ModelUsageStats：1 模型 2 输入 3 输出 4 缓存写入 5 缓存读取 9 思考 10 回复 → 汇总数组 [调用, 输入, 缓存读取, 缓存写入, 输出, 思考, 回复]
+    const UF = { 2: 1, 5: 2, 4: 3, 3: 4, 9: 5, 10: 6 };
+    function scanDb(file, models, tried) {
+        const db = new DatabaseSync(file, { readOnly: true });
+        try {
+            const days = {}, need = new Map();
+            for (const row of db.prepare('SELECT metadata FROM steps').iterate()) {
+                const b = row.metadata;
+                if (!b || !b.length)
+                    continue;
+                let ts = 0, us = null, gi = -1;
+                // CortexStepMetadata：1 created_at（Timestamp.seconds）、9 model_usage、20 source_trajectory_step_info（3 = 生成记录序号）
+                each(b, 0, b.length, (fn, wt, s, e) => {
+                    if (wt !== 2)
+                        return;
+                    if (fn === 1)
+                        each(b, s, e, (f, w, v) => { if (f === 1 && w === 0) ts = v; });
+                    else if (fn === 9)
+                        us = [s, e];
+                    else if (fn === 20)
+                        each(b, s, e, (f, w, v) => { if (f === 3 && w === 0) gi = v; });
+                });
+                if (!us || !ts)
+                    continue;
+                const a = [1, 0, 0, 0, 0, 0, 0];
+                let model = 0;
+                each(b, us[0], us[1], (f, w, v) => {
+                    if (w !== 0)
+                        return;
+                    if (f === 1)
+                        model = v;
+                    else if (UF[f])
+                        a[UF[f]] += v;
+                });
+                const dk = dayKey(ts), mk = String(model);
+                const dm = days[dk] || (days[dk] = {});
+                const cur = dm[mk];
+                if (cur)
+                    for (let j = 0; j < 7; j++)
+                        cur[j] += a[j];
+                else
+                    dm[mk] = a;
+                const known = models[mk];
+                if (gi >= 0 && !need.has(mk) && !(known && known.display) && (tried[mk] || 0) < 3)
+                    need.set(mk, gi);
+            }
+            // 模型名：GeneratorMetadata.chat_model(1) → model_name(19) / display_name(21)
+            if (need.size) {
+                const q = db.prepare('SELECT data FROM gen_metadata WHERE idx = ?');
+                for (const [mk, gi] of need) {
+                    tried[mk] = (tried[mk] || 0) + 1;
+                    const r = q.get(gi), b = r && r.data;
+                    if (!b)
+                        continue;
+                    let name = '', display = '';
+                    each(b, 0, b.length, (fn, wt, s, e) => {
+                        if (fn === 1 && wt === 2)
+                            each(b, s, e, (f, w, s2, e2) => {
+                                if (w !== 2)
+                                    return;
+                                if (f === 19)
+                                    name = str(b, s2, e2);
+                                else if (f === 21)
+                                    display = str(b, s2, e2);
+                            });
+                    });
+                    if (name || display) {
+                        const old = models[mk] || {};
+                        models[mk] = { name: name || old.name || '', display: display || old.display || '' };
+                    }
+                }
+            }
+            return days;
+        }
+        finally {
+            db.close();
+        }
+    }
+    const t0 = Date.now();
+    const convs = Object.assign({}, wd.convs), models = Object.assign({}, wd.models), tried = {};
+    const stats = { scanned: 0, skipped: 0, failed: 0, ms: 0 };
+    // 同一对话可能同时出现在两个目录（归档过程中），取最近修改的那份
+    const files = new Map();
+    for (const { dir, src } of wd.dirs) {
+        let names = [];
+        try {
+            names = fs.readdirSync(dir);
+        }
+        catch (e) {
+            continue;
+        }
+        for (const n of names) {
+            if (!/\.db$/.test(n))
+                continue;
+            const f = path.join(dir, n);
+            let st, wal;
+            try {
+                st = fs.statSync(f);
+            }
+            catch (e) {
+                continue;
+            }
+            try {
+                wal = fs.statSync(f + '-wal');
+            }
+            catch (e) {
+                wal = null;
+            }
+            const sig = [Math.round(st.mtimeMs), st.size, wal ? Math.round(wal.mtimeMs) : 0, wal ? wal.size : 0].join(':');
+            const mt = Math.max(st.mtimeMs, wal ? wal.mtimeMs : 0);
+            const id = n.slice(0, -3), prev = files.get(id);
+            if (!prev || mt > prev.mt)
+                files.set(id, { f, src, sig, mt });
+        }
+    }
+    for (const id of Object.keys(convs))
+        if (!files.has(id) && !convs[id].gone)
+            convs[id] = Object.assign({}, convs[id], { gone: true });
+    for (const [id, x] of files) {
+        const old = convs[id];
+        if (old && old.sig === x.sig && !old.gone) {
+            if (old.src !== x.src)
+                convs[id] = Object.assign({}, old, { src: x.src });
+            stats.skipped++;
+            continue;
+        }
+        try {
+            convs[id] = { sig: x.sig, src: x.src, days: scanDb(x.f, models, tried) };
+            stats.scanned++;
+        }
+        catch (e) {
+            // 库被占用或格式不认识：保留旧数据（清掉签名，下次再试）
+            stats.failed++;
+            if (old)
+                convs[id] = Object.assign({}, old, { gone: false, src: x.src, sig: '' });
+        }
+    }
+    stats.ms = Date.now() - t0;
+    return { convs, models, stats };
+}
+function usageDirs() {
+    const { app } = require("electron");
+    const path = require("path");
+    const name = app.isPackaged ? app.getName().toLowerCase().replace(/\s+/g, '') : 'antigravity-dev';
+    const base = path.join(require("os").homedir(), '.gemini', name);
+    return [{ dir: path.join(base, 'conversations'), src: 'active' }, { dir: path.join(base, 'archive', 'conversations'), src: 'archive' }];
+}
+function usageCacheFile() {
+    const { app } = require("electron");
+    return require("path").join(app.getPath('userData'), 'agzh-usage-cache.json');
+}
+function readUsageCache() {
+    try {
+        const v = JSON.parse(require("fs").readFileSync(usageCacheFile(), 'utf8'));
+        if (v && v.v === USAGE_VER && v.convs && v.models)
+            return v;
+    }
+    catch (e) { }
+    return { v: USAGE_VER, convs: {}, models: {} };
+}
+// 汇总给页面：rows 为 [日期, 模型编号, 调用, 输入, 缓存读取, 缓存写入, 输出, 思考, 回复]
+function usagePayload(cache, stats) {
+    const agg = new Map(), n = { active: 0, archive: 0, gone: 0 };
+    for (const c of Object.values(cache.convs)) {
+        n[c.gone ? 'gone' : c.src === 'archive' ? 'archive' : 'active']++;
+        for (const d of Object.keys(c.days || {}))
+            for (const m of Object.keys(c.days[d])) {
+                const k = d + '|' + m, a = c.days[d][m], cur = agg.get(k);
+                if (cur)
+                    for (let j = 0; j < 7; j++)
+                        cur[j] += a[j];
+                else
+                    agg.set(k, a.slice());
+            }
+    }
+    const rows = [];
+    for (const [k, a] of agg) {
+        const i = k.indexOf('|');
+        rows.push([k.slice(0, i), k.slice(i + 1)].concat(a));
+    }
+    rows.sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0));
+    return { ok: true, at: Date.now(), convs: n, models: cache.models, rows, stats: stats || null };
+}
+let usageCache = null, usageBusy = null, usageLast = null;
+function usageRun() {
+    if (usageBusy)
+        return usageBusy;
+    if (!usageCache)
+        usageCache = readUsageCache();
+    usageBusy = new Promise((resolve) => {
+        let done = false;
+        const fin = (p) => {
+            if (!done) {
+                done = true;
+                resolve(p);
+            }
+        };
+        const { Worker } = require("worker_threads");
+        const src = 'const{parentPort,workerData}=require("worker_threads");parentPort.postMessage((' + usageWorker.toString() + ')(workerData));';
+        const w = new Worker(src, { eval: true, workerData: { dirs: usageDirs(), convs: usageCache.convs, models: usageCache.models } });
+        w.once('message', (r) => {
+            usageCache = { v: USAGE_VER, convs: r.convs, models: r.models };
+            try {
+                const fs = require("fs"), f = usageCacheFile();
+                fs.writeFileSync(f + '.tmp', JSON.stringify(usageCache));
+                fs.renameSync(f + '.tmp', f);
+            }
+            catch (e) {
+                console.warn('[i18n-zh] 保存用量缓存失败：', e && e.message);
+            }
+            fin(usageLast = usagePayload(usageCache, r.stats));
+        });
+        w.once('error', (e) => fin({ ok: false, err: String(e && e.message || e) }));
+        w.once('exit', (code) => fin({ ok: false, err: '统计线程异常退出（' + code + '）' }));
+    }).finally(() => { usageBusy = null; });
+    return usageBusy;
+}
+// 15 秒内重复打开直接用上次结果
+function usageGet(force) {
+    if (!force && usageLast && Date.now() - usageLast.at < 15000)
+        return Promise.resolve(usageLast);
+    return usageRun();
+}
+function usageReply(wc, force) {
+    usageGet(force).then((p) => {
+        if (!wc.isDestroyed())
+            wc.executeJavaScript('window.__agzhUsage&&window.__agzhUsage(' + JSON.stringify(p) + ')').catch(() => { });
+    });
+}
+// 启动 1 分钟后扫一次、之后每 30 分钟一次：让缓存及时记下对话，之后被删也不丢
+function usageSchedule(app) {
+    const kick = () => usageRun().catch(() => { });
+    app.whenReady().then(() => {
+        setTimeout(kick, 60000).unref();
+        setInterval(kick, 30 * 60000).unref();
+    });
+}
+
 let installed = false;
 function install() {
     if (installed) {
@@ -390,7 +692,7 @@ function install() {
     }
     installed = true;
     const electron = require("electron");
-    for (const step of [() => hookDialog(electron.dialog), () => hookMenu(electron.Menu), () => hookNotification(electron.Notification), () => hookSettingsBridge(electron.app)]) {
+    for (const step of [() => hookDialog(electron.dialog), () => hookMenu(electron.Menu), () => hookNotification(electron.Notification), () => hookSettingsBridge(electron.app), () => usageSchedule(electron.app)]) {
         try {
             step();
         }

@@ -170,6 +170,67 @@ const R236 = [
     ["Turn: 12K/800", "本轮：12K/800"],
 ];
 for (const [input, want] of R236) ctxCase("2.36 " + JSON.stringify(input), R.translateText(input), want);
+// 用量统计：主进程扫描（用临时 SQLite 库模拟官方对话库）+ 页面端筛选、计价、分档
+{
+    const fs = require("fs"), os = require("os");
+    const { DatabaseSync } = require("node:sqlite");
+    const vint = (n) => { const o = []; do { let b = n % 128; n = Math.floor(n / 128); o.push(n ? b | 128 : b); } while (n); return o; };
+    const fv = (f, v) => [...vint(f * 8), ...vint(v)];
+    const fb = (f, bytes) => [...vint(f * 8 + 2), ...vint(bytes.length), ...bytes];
+    const fs8 = (f, s) => fb(f, [...Buffer.from(s, "utf8")]);
+    const sec = (y, m, d, h) => Math.floor(new Date(y, m - 1, d, h || 12).getTime() / 1000);
+    // CortexStepMetadata：1 created_at、9 model_usage（1 模型 2 输入 3 输出 4 缓存写入 5 缓存读取 9 思考 10 回复）、20.3 生成记录序号
+    const step = (t, model, inp, out, cache, think, gi) => Uint8Array.from([...fb(1, fv(1, t)), ...fb(9, [...fv(1, model), ...fv(2, inp), ...fv(3, out), ...fv(5, cache), ...fv(9, think), ...fv(10, out - think)]), ...fb(20, fv(3, gi))]);
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agzh-usage-")), act = path.join(tmp, "conversations"), arc = path.join(tmp, "archive");
+    fs.mkdirSync(act);
+    fs.mkdirSync(arc);
+    const mkdb = (file, steps, gens) => {
+        const db = new DatabaseSync(file);
+        db.exec("CREATE TABLE steps (idx integer, metadata blob); CREATE TABLE gen_metadata (idx integer PRIMARY KEY, data blob)");
+        const ins = db.prepare("INSERT INTO steps VALUES (?, ?)");
+        steps.forEach((m, i) => ins.run(i, m));
+        const ig = db.prepare("INSERT INTO gen_metadata VALUES (?, ?)");
+        for (const [i, name, display] of gens) ig.run(i, Uint8Array.from([...fs8(2, "x"), ...fb(1, [...fs8(19, name), ...(display ? fs8(21, display) : [])])]));
+        db.close();
+    };
+    mkdb(path.join(act, "a.db"), [step(sec(2026, 11, 15), 1528, 1000, 300, 9000, 100, 0), step(sec(2026, 11, 15, 20), 1528, 500, 200, 4000, 0, 1), new Uint8Array(0),
+        Uint8Array.from(fb(1, fv(1, sec(2026, 11, 15)))), step(sec(2026, 11, 16), 1318, 10, 5, 0, 0, 2)], [[0, "gemini-4-hydrogen", "Gemini 4 Hydrogen (XHigh)"], [2, "gemini-3.8-flash", ""]]);
+    mkdb(path.join(arc, "b.db"), [step(sec(2026, 11, 17), 1402, 100, 50, 0, 0, 0)], [[0, "claude-opus-5-5-high", "Claude Opus 5.5 (High)"]]);
+    const dirs = [{ dir: act, src: "active" }, { dir: arc, src: "archive" }];
+    const w1 = M.usageWorker({ dirs, convs: {}, models: {} });
+    const p1 = M.usagePayload(w1, w1.stats);
+    ctxCase("用量扫描 汇总行", JSON.stringify(p1.rows), '[["2026-11-15","1528",2,1500,13000,0,500,100,400],["2026-11-16","1318",1,10,0,0,5,0,5],["2026-11-17","1402",1,100,0,0,50,0,50]]');
+    ctxCase("用量扫描 模型名", JSON.stringify(p1.models), '{"1318":{"name":"gemini-3.8-flash","display":""},"1402":{"name":"claude-opus-5-5-high","display":"Claude Opus 5.5 (High)"},"1528":{"name":"gemini-4-hydrogen","display":"Gemini 4 Hydrogen (XHigh)"}}');
+    ctxCase("用量扫描 对话计数", JSON.stringify([p1.convs, w1.stats.scanned]), '[{"active":1,"archive":1,"gone":0},2]');
+    const w2 = M.usageWorker({ dirs, convs: w1.convs, models: w1.models });
+    ctxCase("用量扫描 未变化的对话跳过", JSON.stringify([w2.stats.scanned, w2.stats.skipped]), "[0,2]");
+    fs.unlinkSync(path.join(arc, "b.db"));
+    const w3 = M.usageWorker({ dirs, convs: w2.convs, models: w2.models }), p3 = M.usagePayload(w3);
+    ctxCase("用量扫描 已删除对话保留统计", JSON.stringify([p3.convs, p3.rows.length]), '[{"active":1,"archive":0,"gone":1},3]');
+    fs.rmSync(tmp, { recursive: true, force: true });
+
+    const models = { 1: { display: "Gemini 4 Hydrogen (XHigh)" }, 2: { display: "Orchestrator (Argon)" }, 3: { name: "gemini-3.8-flash-tiered" }, 4: { name: "claude-sonnet-5-5-medium" }, 5: { name: "gemini-3.5-flash-lite" } };
+    ctxCase("模型合并", ["1", "2", "3", "4", "5", "9"].map((id) => { const m = R.usgModel(id, models); return m.fam + "/" + m.variant; }).join("|"),
+        "Gemini 4 Hydrogen/XHigh|Orchestrator (Argon)/标准|Gemini 3.8 Flash/tiered|Claude Sonnet 5.5/Medium|Gemini 3.5 Flash-Lite/标准|未知模型 #9/标准");
+    ctxCase("按日期取价", JSON.stringify([R.usgPrice("Gemini 4 Argon", "2026-11-30")[1], R.usgPrice("Orchestrator (Argon)", "2026-12-01")[1], R.usgPrice("Gemini 3.8 Flash", "2027-01-01")[1], R.usgPrice("Claude Opus 5.5", "2026-10-01")[3], R.usgPrice("Gemini Flash", "2026-10-01")]), "[2,4,1.5,20,null]");
+    ctxCase("费用估算", R.usgCost(["d", "m", 1, 1e6, 2e6, 0, 1e6, 0, 0], R.usgPrice("Gemini 4 Hydrogen", "2026-11-01")).toFixed(3), "9.150");
+    ctxCase("颜色分档", JSON.stringify([R.usgLevels([0, 1, 2, 3, 4, 5, 6, 7, 8]), [0, 1, 3, 5, 9].map((v) => R.usgLevel(v, [2, 4, 6]))]), "[[3,5,7],[0,1,2,3,4]]");
+    const pm = { 1528: { display: "Gemini 4 Hydrogen (XHigh)" }, 1402: { display: "Claude Opus 5.5 (High)" }, 77: {} };
+    const rows = [["2026-11-14", "1528", 3, 100, 900, 0, 50, 10, 40], ["2026-11-15", "1528", 5, 100, 900, 0, 50, 0, 50], ["2026-11-15", "1402", 1, 1000, 0, 0, 100, 0, 100],
+        ["2026-11-16", "77", 2, 10, 0, 0, 1, 0, 1], ["2026-11-20", "1528", 1, 1, 0, 0, 1, 0, 1]];
+    const B = R.usgBuild({ rows, models: pm }, "y", "", "2026-11-20");
+    ctxCase("汇总 概览", JSON.stringify([B.start, B.tot.calls, B.tot.unpriced, B.active, B.longest, B.current, B.busiest, B.fams.map((f) => f.name + ":" + f.t.calls)]),
+        '["2025-11-21",12,2,4,3,1,"2026-11-15",["Gemini 4 Hydrogen:9","未知模型 #77:2","Claude Opus 5.5:1"]]');
+    const Bf = R.usgBuild({ rows, models: pm }, "2026", "Claude Opus 5.5", "2026-11-20");
+    ctxCase("汇总 按年份和模型筛选", JSON.stringify([Bf.start, Bf.end, Bf.tot.calls, Bf.tot.usd.toFixed(4), Bf.allFams.length]), '["2026-01-01","2026-12-31",1,"0.0060",3]');
+    R.USG.data = { ok: true, at: 0, rows, models: pm, convs: { active: 1, archive: 0, gone: 0 } };
+    R.USG.pal = ["a", "b", "c", "d", "e"];
+    R.USG.sel = "2026-11-15";
+    const html = R.usgHtml();
+    ctxCase("面板 HTML", JSON.stringify([(html.match(/data-u="day:/g) || []).length > 300, html.indexOf("2026-11-15 周日 明细") > 0, html.indexOf("未知模型 #77") > 0, /<script/i.test(html)]), "[true,true,true,false]");
+    R.USG.data = null;
+    R.USG.sel = "";
+}
 check("主进程设置读取（非 Electron 环境返回空对象）", JSON.stringify(M.readSettings()), "{}");
 for (const [input, menu, want] of MAIN_CASES) {
     check("主进程 " + JSON.stringify(input), M.translate(input, menu), want);
