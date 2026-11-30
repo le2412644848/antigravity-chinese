@@ -4244,7 +4244,7 @@ function agZhRenderer() {
     // 内容区里由界面生成的部件（Markdown 提示框标题等），仍然翻译
     var ALLOW_SEL = '.markdown-alert-title,[data-agzh-allow]';
     // 属性翻译只排除代码/编辑器（悬停提示、按钮无障碍标签属于界面文案）
-    var ATTR_SKIP_SEL = 'pre,code,.monaco-editor,.xterm,.cm-editor,[data-agzh-skip]';
+    var ATTR_SKIP_SEL = 'pre,code,.monaco-editor,.xterm,.cm-editor,[data-agzh-skip],[data-agzh-orig]';
     var CACHE = new Map();
     function zhRaw(s) {
         var key = s.trim();
@@ -4385,7 +4385,8 @@ function agZhRenderer() {
             if (!(a && c.contains(a) && a !== c))
                 return true;
         }
-        return isConversationTitle(el);
+        // 侧栏 / 历史页标题放行给 processText：只在双语模式下机器翻译（不走词表），关闭时还原
+        return isConversationTitle(el) && !mtConvTitle(el);
     }
     // 整句未命中时，按分句/分隔符切段，逐段翻译，尽力而为地中文化长句
     function translateFragment(s) {
@@ -4430,7 +4431,8 @@ function agZhRenderer() {
             return;
         var src = sourceOf(t);
         MT_MISS = false;
-        var out = translateText(src);
+        var conv = mtConvTitle(t.parentElement);
+        var out = conv ? null : translateText(src);
         if (out === null && MT.on && mtIsLabel(t, src))
             out = mtLabel(src);
         // 机器译文还没返回：登记节点，译文到达后重新处理
@@ -4440,6 +4442,8 @@ function agZhRenderer() {
             write(t, src, out);
         else if (src !== cur)
             write(t, src, src);
+        if (conv)
+            mtConvHover(t.parentElement, out !== null && out !== src ? src.trim() : '');
     }
     // React 把一句话拆成多个相邻文本节点（如 "3" + " items"）时：拼接原文整体翻译，
     // 结果写入第一个节点、其余置空（节点本身保留，React 后续更新仍能找到它们）
@@ -4698,10 +4702,29 @@ function agZhRenderer() {
     }
     // ---- 步骤行（模型写的工具说明）----
     // 步骤行的说明元素带 title（悬停显示的就是原文）：c2 组件的内容 span，或步骤组标题的流光文字 span
+    // 侧栏 / 历史页的对话标题（模型自动起的名字）：双语模式下就地换成中文，悬停显示英文原文；
+    // 只改显示，重命名时输入框里仍是官方保存的原标题
+    var MT_CONV_SEL = '[data-testid="conversation-row-sidebar"] span.truncate.inline-block,[data-testid="conversation-row-history"] span.truncate.inline-block';
+    function mtConvTitle(el) {
+        return !!el && el.nodeType === 1 && el.matches(MT_CONV_SEL);
+    }
+    function mtConvHover(el, orig) {
+        if (orig) {
+            if (el.getAttribute('title') !== orig)
+                el.setAttribute('title', orig);
+            el.setAttribute('data-agzh-orig', '');
+        }
+        else if (el.hasAttribute('data-agzh-orig')) {
+            el.removeAttribute('title');
+            el.removeAttribute('data-agzh-orig');
+        }
+    }
     function mtIsLabel(t, src) {
         var el = t.parentElement;
         if (!el || el.closest('[data-markdown-root],[data-testid^="user-message"],pre,code'))
             return false;
+        if (mtConvTitle(el))
+            return true;
         var s = src.trim();
         for (var e = el, i = 0; e && i < 4; e = e.parentElement, i++) {
             var ti = e.getAttribute('title');
