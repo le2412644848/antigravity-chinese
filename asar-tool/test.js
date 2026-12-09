@@ -170,6 +170,38 @@ const R236 = [
     ["Turn: 12K/800", "本轮：12K/800"],
 ];
 for (const [input, want] of R236) ctxCase("2.36 " + JSON.stringify(input), R.translateText(input), want);
+// 2.38.0 新词条：额度重置券、工作区信任、电脑操控、官方上下文指示器
+const R238 = [
+    ["Use banked reset (2 left)", "使用重置券（剩 2 张）"],
+    ["· Expires Dec 9 (3d left)", "· 12 月 9 日 到期（剩 3 天）"],
+    ["Gemini 5-hour and weekly limits", "Gemini 5 小时和每周额度"],
+    ["Gemini 5h + Weekly", "Gemini 5 小时 + 每周"],
+    ["Redeemed Gemini quota reset! Gemini 5-hour limit is back to 100%.", "已使用 Gemini 额度重置券！Gemini 5 小时额度已恢复到 100%。"],
+    ["Your quota for Gemini Flash resets in 3 hours.", "Gemini Flash 的额度将在 3 小时后重置。"],
+    ["Trust folders in my-app?", "信任 my-app 中的文件夹？"],
+    ["Always allow Finder (still asks before deleting or sending)", "始终允许 Finder（删除或发送前仍会询问）"],
+    ["Stopped 2 agents · Always-allowed apps unchanged", "已停止 2 个智能体 · “始终允许”的应用保持不变"],
+    ["Context window about 45% full, compacted since the last response", "上下文窗口约已用 45%，上次回复后已压缩"],
+    ["Thinking for 12s…", "已思考 12 秒…"],
+    ["5 skills uploaded to Remote", "已上传 5 个技能到远程"],
+    ["Last used 3 days ago", "上次使用：3 天前"],
+    ["25d ago", "25 天前"],
+    ["3h ago", "3 小时前"],
+];
+for (const [input, want] of R238) ctxCase("2.38 " + JSON.stringify(input), R.translateText(input), want);
+// 2.39.0：原来分段渲染、现在拼成一整串的文案；稍后处理；话题路由
+const R239 = [
+    ["Import cookies from Chrome (Default)", "从 Chrome 导入 Cookie (Default)"],
+    ["Hide non-admin (3)", "隐藏非管理员 (3)"],
+    ["Skip (Esc), Skip All (Ctrl+Esc)", "跳过 (Esc)，全部跳过 (Ctrl+Esc)"],
+    ["Until Mon 9:00 AM.", "延后到 周一 上午 9:00。"],
+    ["Your 5-hour usage limit has been reached. It will refresh on Dec 10, 3:00 PM.", "5 小时用量额度已用完，将于 12 月 10 日 下午 3:00 恢复。"],
+    ["3 new team agents available", "3 个新的团队智能体可用"],
+    ["45% used", "已用 45%"],
+    ["Started from “Fix login”. Show in main conversation", "从“Fix login”发起。在主对话中显示"],
+    ["Checkpoint #3 (Steps 4–9)", "检查点 #3（第 4–9 步）"],
+];
+for (const [input, want] of R239) ctxCase("2.39 " + JSON.stringify(input), R.translateText(input), want);
 // 用量统计：主进程扫描（用临时 SQLite 库模拟官方对话库）+ 页面端筛选、计价、分档
 {
     const fs = require("fs"), os = require("os");

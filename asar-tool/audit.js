@@ -153,6 +153,80 @@ function extractTemplates(src) {
     return out;
 }
 
+/**
+ * 字符串拼接句式（2.39 起构建器把模板字符串编译成 "Pushed to "+a+"."）：变量替换为 \u0001，返回 [{ stat, at }]
+ * 变量部分只认简单表达式（标识符、属性访问、函数调用），带三元或嵌套字符串的拼接会漏掉
+ */
+const EXPR_CH = /[\w$.?!\[\]()]/;
+function extractConcats(src) {
+    const out = [], seen = new Set();
+    // 从开引号 o 读到闭引号，返回 [内容, 闭引号位置]
+    const litFrom = (o) => {
+        for (let i = o + 1; i < src.length && i - o < 400; i++) {
+            const c = src[i];
+            if (c === "\\") { i++; continue; }
+            if (c === "\n") return null;
+            if (c === '"') return [src.slice(o + 1, i), i];
+        }
+        return null;
+    };
+    // 从闭引号 c 往回找开引号
+    const openOf = (c) => {
+        for (let i = c - 1; i >= 0 && c - i < 400; i--) {
+            if (src[i] === "\n") return -1;
+            if (src[i] === '"') {
+                let b = 0;
+                for (let j = i - 1; src[j] === "\\"; j--) b++;
+                if (b % 2 === 0) return i;
+            }
+        }
+        return -1;
+    };
+    // 变量 + "字面量"：变量前面是不是另一个 "字面量" +（是则说明这段是续接，不作为起点）
+    const isContinuation = (o) => {
+        let i = o - 2;
+        while (i >= 0 && EXPR_CH.test(src[i])) i--;
+        return src[i] === "+" && src[i - 1] === '"';
+    };
+    const re = /"\+|\+"/g;
+    let m;
+    while ((m = re.exec(src))) {
+        const o = m[0] === '+"' ? m.index + 1 : openOf(m.index);
+        if (o < 0 || seen.has(o)) continue;
+        seen.add(o);
+        if (src[o - 1] === "+" && (src[o - 2] === '"' || isContinuation(o))) continue;
+        const lead = src[o - 1] === "+" && EXPR_CH.test(src[o - 2] || "");
+        let lit = litFrom(o);
+        if (!lit) continue;
+        let stat = (lead ? "\u0001" : "") + decode(lit[0]), c = lit[1], n = 0;
+        while (src[c + 1] === "+" && n++ < 12) {
+            let k = c + 2;
+            while (k < src.length && EXPR_CH.test(src[k])) k++;
+            if (k > c + 2 && src[k] === "+" && src[k + 1] === '"') {
+                seen.add(k + 1);
+                const nx = litFrom(k + 1);
+                if (!nx) break;
+                stat += "\u0001" + decode(nx[0]);
+                c = nx[1];
+            } else {
+                stat += "\u0001";
+                break;
+            }
+        }
+        if (stat.indexOf("\u0001") < 0) continue;
+        const s = stat.trim(), words = s.replace(/\u0001/g, "").trim();
+        if (!/[A-Za-z]{3,}/.test(s) || !/\s/.test(words) || /[\u4e00-\u9fff]/.test(s)) continue;
+        if (/[<>{}=;_]|https?:|^[\/.#@-]|[a-z][A-Z]|\\n|--|\.(js|ts|json|png|css)\b/.test(s)) continue;
+        if (/\b(px|rem|var|translate|rgba?|calc|ms)\b|\b(flex|gap|rounded|text-|bg-|border|shrink|w-|h-|items-|justify-|transition|font-|cursor|opacity)/.test(s)) continue;
+        const at = lead ? o - 2 : o;
+        let st = at;
+        while (lead && st > 0 && EXPR_CH.test(src[st - 1])) st--;
+        if (NON_UI_CONTEXT.test(src.slice(Math.max(0, st - 60), st)) || /(?:throw\s*(?:new \w+\()?|Error\()\s*$/.test(src.slice(Math.max(0, st - 30), st))) continue;
+        out.push({ stat: s, at: st });
+    }
+    return out;
+}
+
 function loadRendererApi() {
     const { RENDERER_SCRIPT } = require(path.join(__dirname, "..", "app-src", "dist", "i18n-zh.js"));
     let api;
@@ -173,6 +247,8 @@ async function main() {
             const quote = m.index + m[0].length - m[1].length - 2;
             const before = src.slice(Math.max(0, quote - 60), quote);
             if (NON_UI_CONTEXT.test(before)) continue;
+            // 字符串拼接的一段（"Pushed to "+a+"."）归到拼接句式里统计
+            if (src[quote - 1] === "+" || src[quote + m[1].length + 2] === "+") continue;
             // 内置的 ELK 图布局库（Mermaid 依赖）以 GWT 构建器链注册选项说明：(new dc,X),"key"),"名称"),"说明")
             if (/\(new [A-Za-z$_]{1,3},[A-Za-z0-9$_]{1,5}\),"[^"]*"\)/.test(src.slice(Math.max(0, quote - 700), quote))) continue;
             if (looksLikeUi(s)) counts.set(s, (counts.get(s) || 0) + 1);
@@ -193,7 +269,7 @@ async function main() {
     console.log("界面文案候选 " + total + " 条，已覆盖 " + hit + " 条（" + (total ? (hit * 100 / total).toFixed(1) : "0") + "%），未覆盖 " + missing.length + " 条");
     // 模板句式：变量用样例值 3 代入后看能否翻译
     const tpl = new Map();
-    for (const { stat } of extractTemplates(src)) {
+    for (const { stat } of [...extractTemplates(src), ...extractConcats(src)]) {
         if (tpl.has(stat)) continue;
         const v = R.translateText(stat.replace(/\u0001/g, "3"));
         tpl.set(stat, v !== null && /[\u4e00-\u9fff]/.test(v));
