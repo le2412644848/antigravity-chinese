@@ -183,28 +183,36 @@ function extractConcats(src) {
         return -1;
     };
     // 变量 + "字面量"：变量前面是不是另一个 "字面量" +（是则说明这段是续接，不作为起点）
+    // 2.40 起压缩代码会在 + 两侧留空格或换行（"Stop ("+ a+")"），跳过空白再判断
+    const WS = /\s/;
+    const prev = (i) => { i--; while (i >= 0 && WS.test(src[i])) i--; return i; };
+    const next = (i) => { while (i < src.length && WS.test(src[i])) i++; return i; };
     const isContinuation = (o) => {
-        let i = o - 2;
-        while (i >= 0 && EXPR_CH.test(src[i])) i--;
-        return src[i] === "+" && src[i - 1] === '"';
+        let i = prev(prev(o)) + 1;
+        while (i > 0 && EXPR_CH.test(src[i - 1])) i--;
+        const p = prev(i);
+        return src[p] === "+" && src[prev(p)] === '"';
     };
-    const re = /"\+|\+"/g;
+    const re = /"\s*\+|\+\s*"/g;
     let m;
     while ((m = re.exec(src))) {
-        const o = m[0] === '+"' ? m.index + 1 : openOf(m.index);
+        const o = m[0][0] === "+" ? m.index + m[0].length - 1 : openOf(m.index);
         if (o < 0 || seen.has(o)) continue;
         seen.add(o);
-        if (src[o - 1] === "+" && (src[o - 2] === '"' || isContinuation(o))) continue;
-        const lead = src[o - 1] === "+" && EXPR_CH.test(src[o - 2] || "");
+        const po = prev(o);
+        if (src[po] === "+" && (src[prev(po)] === '"' || isContinuation(o))) continue;
+        const lead = src[po] === "+" && EXPR_CH.test(src[prev(po)] || "");
         let lit = litFrom(o);
         if (!lit) continue;
         let stat = (lead ? "\u0001" : "") + decode(lit[0]), c = lit[1], n = 0;
-        while (src[c + 1] === "+" && n++ < 12) {
-            let k = c + 2;
+        while (src[next(c + 1)] === "+" && n++ < 12) {
+            const k0 = next(next(c + 1) + 1);
+            let k = k0;
             while (k < src.length && EXPR_CH.test(src[k])) k++;
-            if (k > c + 2 && src[k] === "+" && src[k + 1] === '"') {
-                seen.add(k + 1);
-                const nx = litFrom(k + 1);
+            const kp = next(k), ko = next(kp + 1);
+            if (k > k0 && src[kp] === "+" && src[ko] === '"') {
+                seen.add(ko);
+                const nx = litFrom(ko);
                 if (!nx) break;
                 stat += "\u0001" + decode(nx[0]);
                 c = nx[1];
@@ -218,7 +226,7 @@ function extractConcats(src) {
         if (!/[A-Za-z]{3,}/.test(s) || !/\s/.test(words) || /[\u4e00-\u9fff]/.test(s)) continue;
         if (/[<>{}=;_]|https?:|^[\/.#@-]|[a-z][A-Z]|\\n|--|\.(js|ts|json|png|css)\b/.test(s)) continue;
         if (/\b(px|rem|var|translate|rgba?|calc|ms)\b|\b(flex|gap|rounded|text-|bg-|border|shrink|w-|h-|items-|justify-|transition|font-|cursor|opacity)/.test(s)) continue;
-        const at = lead ? o - 2 : o;
+        const at = lead ? prev(po) : o;
         let st = at;
         while (lead && st > 0 && EXPR_CH.test(src[st - 1])) st--;
         if (NON_UI_CONTEXT.test(src.slice(Math.max(0, st - 60), st)) || /(?:throw\s*(?:new \w+\()?|Error\()\s*$/.test(src.slice(Math.max(0, st - 30), st))) continue;

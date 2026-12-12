@@ -202,6 +202,21 @@ const R239 = [
     ["Checkpoint #3 (Steps 4–9)", "检查点 #3（第 4–9 步）"],
 ];
 for (const [input, want] of R239) ctxCase("2.39 " + JSON.stringify(input), R.translateText(input), want);
+// 2.40.0：项目邀请、模型选择器、工作区浏览器、排队消息；+ 两侧带空格的拼接句
+const R240 = [
+    ["3 invites, review project invitations", "3 个邀请，查看项目邀请"],
+    ["Accept invitation to Alpha", "接受加入 Alpha 的邀请"],
+    ["Change Planning model, currently Gemini 3.8 Flash", "更改 Planning 模型，当前为 Gemini 3.8 Flash"],
+    ["Thinking effort for Gemini 3.8 Flash", "Gemini 3.8 Flash 的思考强度"],
+    ["Out of quota · resets in 3h", "额度已用完 · 将在 3 小时后重置"],
+    ["Moved queued message to position 2 of 3", "已将排队消息移到第 2 位（共 3 条）"],
+    ["Started Computer Use, Watch live", "已启动 电脑操控，实时观看"],
+    ["You need at least 50 AI Credits to send messages. To continue using this model now, purchase more AI Credits.", "发送消息至少需要 50 AI 积分。如需立即继续使用此模型，请购买更多 AI 积分。"],
+    ["You need more AI Credits to send messages. To continue using Gemini 3.8 Flash now, purchase more AI Credits.", "AI 积分不足，无法发送消息。如需立即继续使用 Gemini 3.8 Flash，请购买更多 AI 积分。"],
+    ["Rewind to before fix bug", "回退到“fix bug”之前"],
+    ["The certificate has been revoked.", "证书已被吊销。"],
+];
+for (const [input, want] of R240) ctxCase("2.40 " + JSON.stringify(input), R.translateText(input), want);
 // 用量统计：主进程扫描（用临时 SQLite 库模拟官方对话库）+ 页面端筛选、计价、分档
 {
     const fs = require("fs"), os = require("os");
